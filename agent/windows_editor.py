@@ -370,6 +370,10 @@ class MainWindow(QMainWindow):
             self.label_edit.clear()
             self.params_edit.clear()
             return
+        controls = (self.label_edit, self.action_combo, self.width_spin, self.height_spin,
+                    self.bg_edit, self.fg_edit, self.border_edit, self.params_edit)
+        for control in controls:
+            control.blockSignals(True)
         self.label_edit.setText(button.label)
         self.action_combo.setCurrentIndex(max(0, self.action_combo.findData(button.action.type)))
         self.width_spin.setValue(button.width)
@@ -378,6 +382,8 @@ class MainWindow(QMainWindow):
         self.fg_edit.setText(button.style.foreground)
         self.border_edit.setText(button.style.border)
         self.params_edit.setPlainText(json.dumps(button.action.parameters, ensure_ascii=False, indent=2))
+        for control in controls:
+            control.blockSignals(False)
 
     def save_button_properties(self, *_):
         button = self.selected_button()
