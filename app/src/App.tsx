@@ -127,8 +127,13 @@ export default function App() {
   useEffect(() => {
     if (!connected) return;
     const timer = window.setInterval(() => {
-      request('/api/v1/metrics').then(setMetrics).catch(() => setConnected(false));
-    }, 2500);
+      Promise.all([request('/api/v1/metrics'), request('/api/v1/processes')])
+        .then(([nextMetrics, nextProcesses]) => {
+          setMetrics(nextMetrics as Metrics);
+          setGames((nextProcesses as {games: RunningProcess[]}).games || []);
+        })
+        .catch(() => setConnected(false));
+    }, 5000);
     return () => window.clearInterval(timer);
   }, [connected, request]);
 
