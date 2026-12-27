@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timezone
 
 import psutil
-from fastapi import FastAPI, Body, Header, HTTPException, Request
+from fastapi import FastAPI, Body, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -445,6 +445,52 @@ def run_action(request: ActionRequest, authorization: str | None = Header(defaul
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Falha ao executar ação: {type(exc).__name__}") from exc
 
+
+
+@app.websocket("/ws")
+async def deck_websocket(websocket: WebSocket):
+    """Persistent low-latency channel for paired mobile controllers."""
+    token = websocket.query_params.get("token", "")
+    if not pairing.verify(token):
+        await websocket.close(code=4401, reason="Dispositivo não pareado")
+        return
+    await websocket.accept()
+    await websocket.send_json({"type": "ready", "host": socket.gethostname()})
+    try:
+        while True:
+            message = await websocket.receive_json()
+            if message.get("type") != "execute":
+                await websocket.send_json({"type": "error", "request_id": message.get("request_id"), "detail": "Comando desconhecido."})
+                continue
+            request_id = str(message.get("request_id", ""))
+            button_id = str(message.get("button_id", ""))
+            action_data = message.get("action")
+            if not request_id or not button_id or not isinstance(action_data, dict):
+                await websocket.send_json({"type": "error", "request_id": request_id, "detail": "Solicitação inválida."})
+                continue
+            config = deck_storage.load()
+            known = {
+                button.id: button
+                for profile in config.profiles
+                for page in profile.pages
+                for button in page.buttons
+            }
+            button = known.get(button_id)
+            if not button or not button.enabled:
+                await websocket.send_json({"type": "error", "request_id": request_id, "detail": "Botão não encontrado ou desativado."})
+                continue
+            if button.action.model_dump() != action_data:
+                await websocket.send_json({"type": "error", "request_id": request_id, "detail": "A ação não corresponde à configuração salva no Windows."})
+                continue
+            try:
+                result = await asyncio.to_thread(execute_action, button.action)
+                await websocket.send_json({"type": "result", "request_id": request_id, "result": result})
+            except ActionError as exc:
+                await websocket.send_json({"type": "error", "request_id": request_id, "detail": str(exc)})
+            except Exception as exc:
+                await websocket.send_json({"type": "error", "request_id": request_id, "detail": f"Falha ao executar ação: {type(exc).__name__}"})
+    except WebSocketDisconnect:
+        pass
 
 
 
