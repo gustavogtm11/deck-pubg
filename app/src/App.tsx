@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ComponentType } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ComponentType } from 'react';
 import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Wifi, Zap, ChevronLeft, ChevronRight, RefreshCw, LockKeyhole, Volume1, Volume2, Camera, Play, SkipForward, Lock } from 'lucide-react';
 import { themes, type ThemeKey } from './themes';
 import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning';
@@ -34,6 +34,9 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const socketRef = useRef<WebSocket | null>(null);
+  const pendingRef = useRef(new Map<string, { resolve: (value: any) => void; reject: (reason: Error) => void }>());
+  const requestSequence = useRef(0);
   const current = themes[theme] || themes.pubg;
   const css = useMemo(() => ({
     '--bg': current.colors.bg, '--panel': current.colors.panel, '--panel2': current.colors.panel2,
@@ -167,6 +170,39 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [connected, request]);
 
+
+  // Persistent authenticated channel: commands reuse one TCP/WebSocket connection.
+  useEffect(() => {
+    if (!connected || !token || !host.trim()) return;
+    const clean = host.trim().replace(/^https?:\\/\\//, '').replace(/\\/+$/, '');
+    const wsUrl = 'ws://' + (clean.includes(':') ? clean : clean + ':8765') + '/ws?token=' + encodeURIComponent(token);
+    const socket = new WebSocket(wsUrl);
+    socketRef.current = socket;
+    socket.onmessage = event => {
+      try {
+        const message = JSON.parse(String(event.data));
+        if (message.type === 'result' || message.type === 'error') {
+          const pending = pendingRef.current.get(String(message.request_id));
+          if (!pending) return;
+          pendingRef.current.delete(String(message.request_id));
+          if (message.type === 'error') pending.reject(new Error(message.detail || 'Falha ao executar comando.'));
+          else pending.resolve(message.result || {});
+        }
+      } catch { /* Ignore malformed frames without breaking the live channel. */ }
+    };
+    socket.onclose = () => {
+      if (socketRef.current === socket) socketRef.current = null;
+      for (const [id, pending] of pendingRef.current) {
+        pending.reject(new Error('Canal em tempo real desconectado.'));
+        pendingRef.current.delete(id);
+      }
+    };
+    return () => {
+      if (socketRef.current === socket) socketRef.current = null;
+      socket.close();
+    };
+  }, [connected, token, host]);
+
   const profile = deck?.profiles.find(p => p.id === profileId) || deck?.profiles[0];
   const page = profile?.pages[pageIndex] || profile?.pages[0];
   const doAction = async (button: DeckButton) => {
@@ -179,10 +215,27 @@ export default function App() {
     }
     setBusy(true); setNotice('');
     try {
-      const result = await request('/api/v1/actions/execute', {
-        method: 'POST',
-        body: JSON.stringify({ button_id: button.id, action: button.action })
-      });
+      let result: any;
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        const requestId = String(++requestSequence.current) + '-' + Date.now();
+        result = await new Promise((resolve, reject) => {
+          const timeout = window.setTimeout(() => {
+            pendingRef.current.delete(requestId);
+            reject(new Error('O PC não confirmou o comando pelo canal em tempo real.'));
+          }, 5000);
+          pendingRef.current.set(requestId, {
+            resolve: value => { window.clearTimeout(timeout); resolve(value); },
+            reject: error => { window.clearTimeout(timeout); reject(error); }
+          });
+          socket.send(JSON.stringify({ type: 'execute', request_id: requestId, button_id: button.id, action: button.action }));
+        });
+      } else {
+        result = await request('/api/v1/actions/execute', {
+          method: 'POST',
+          body: JSON.stringify({ button_id: button.id, action: button.action })
+        });
+      }
       setNotice(result.message || 'Comando enviado ao PC.');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Falha ao executar o comando.');
