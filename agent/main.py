@@ -196,6 +196,7 @@ class GamingTelemetry:
 
 
 gaming_telemetry = GamingTelemetry()
+NETWORK_PREVIOUS: tuple[float, int, int] | None = None
 
 
 def read_lhm_sensors() -> list[dict]:
@@ -233,6 +234,7 @@ def read_lhm_sensors() -> list[dict]:
 
 
 def get_metrics() -> dict:
+    global NETWORK_PREVIOUS
     memory = psutil.virtual_memory()
     gpu = {"available": False, "reason": "nvidia-smi não encontrado ou GPU NVIDIA indisponível"}
     temperatures = {"available": False, "reason": "Sensor de temperatura ainda não integrado"}
@@ -275,6 +277,15 @@ def get_metrics() -> dict:
             continue
     gaming_telemetry.set_target(gaming_process)
     disk = psutil.disk_usage(str(Path.home().anchor or "/"))
+    net = psutil.net_io_counters()
+    now_mono = time.monotonic()
+    network = {"download_bytes_sec": 0.0, "upload_bytes_sec": 0.0}
+    if NETWORK_PREVIOUS:
+        previous_time, previous_recv, previous_sent = NETWORK_PREVIOUS
+        elapsed = max(0.001, now_mono - previous_time)
+        network = {"download_bytes_sec": max(0.0, (net.bytes_recv - previous_recv) / elapsed),
+                   "upload_bytes_sec": max(0.0, (net.bytes_sent - previous_sent) / elapsed)}
+    NETWORK_PREVIOUS = (now_mono, net.bytes_recv, net.bytes_sent)
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "host": socket.gethostname(),
@@ -287,6 +298,7 @@ def get_metrics() -> dict:
         "temperatures": temperatures,
         "sensors": sensors,
         "disk": {"total_bytes": disk.total, "used_bytes": disk.used, "free_bytes": disk.free, "usage_percent": disk.percent},
+        "network": network,
         "gaming": gaming_telemetry.snapshot(),
     }
 
