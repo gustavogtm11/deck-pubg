@@ -64,6 +64,25 @@ def execute_action(action: ActionConfig) -> dict:
         pyautogui.hotkey(*[aliases.get(key.lower(), key.lower()) for key in normalized])
         return {"ok": True, "message": "Atalho enviado."}
 
+    if kind == "app_volume":
+        _need_windows()
+        process_name = str(params.get("process", "")).strip().lower()
+        level = float(params.get("level", -1))
+        if not process_name or Path(process_name).name != process_name or not process_name.endswith(".exe"):
+            raise ActionError("Informe o nome do processo, por exemplo chrome.exe.")
+        if not 0 <= level <= 100:
+            raise ActionError("O volume do aplicativo precisa ficar entre 0 e 100.")
+        from pycaw.pycaw import AudioUtilities
+        matched = 0
+        for session in AudioUtilities.GetAllSessions():
+            process = session.Process
+            if process and process.name().lower() == process_name:
+                session.SimpleAudioVolume.SetMasterVolume(level / 100.0, None)
+                matched += 1
+        if not matched:
+            raise ActionError("O aplicativo não possui uma sessão de áudio ativa.")
+        return {"ok": True, "message": f"Volume de {process_name} ajustado para {level:.0f}%."}
+
     if kind == "system_volume":
         _need_windows()
         direction = str(params.get("direction", "up")).lower()
