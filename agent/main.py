@@ -1,6 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import json
+import os
+import shutil
+import threading
+from collections import deque
+from statistics import mean
+from urllib.request import urlopen
 import socket
 import ipaddress
 import io
@@ -76,6 +84,154 @@ def get_lan_ipv4() -> str:
     return "127.0.0.1"
 
 
+def find_presentmon() -> str | None:
+    candidates: list[Path] = []
+    configured = os.environ.get("PUBGDECK_PRESENTMON")
+    if configured:
+        candidates.append(Path(configured))
+    app_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "PUBGDeck" / "tools"
+    candidates.extend(sorted(app_dir.glob("PresentMon-*-x64.exe"), reverse=True))
+    candidates.extend(sorted((Path(__file__).parent / "tools").glob("PresentMon-*-x64.exe"), reverse=True))
+    candidates.extend([app_dir / "PresentMon.exe", Path(__file__).parent / "tools" / "PresentMon.exe"])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return shutil.which("PresentMon.exe")
+
+
+class GamingTelemetry:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.target = ""
+        self.process: subprocess.Popen | None = None
+        self.samples: deque[tuple[float, float]] = deque(maxlen=120)
+        self.state: dict = {"available": False, "reason": "Aguardando um jogo compatível."}
+
+    def set_target(self, process_name: str | None):
+        target = process_name or ""
+        with self.lock:
+            if target == self.target and self.process is not None and self.process.poll() is None:
+                return
+            if target == self.target and not target:
+                return
+            self._stop_locked()
+            self.target = target
+            self.samples.clear()
+            if not target:
+                self.state = {"available": False, "reason": "Nenhum jogo em execução."}
+                return
+            executable = find_presentmon()
+            if not executable:
+                self.state = {"available": False, "process_name": target, "reason": "PresentMon ainda não foi instalado pelo inicializador do PUBG Deck."}
+                return
+            try:
+                self.process = subprocess.Popen(
+                    [executable, "--process_name", target, "--output_stdout",
+                     "--no_console_stats", "--v2_metrics", "--terminate_on_proc_exit"],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    text=True, encoding="utf-8", errors="replace", bufsize=1,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                threading.Thread(target=self._read_output, args=(self.process, target), daemon=True).start()
+                self.state = {"available": False, "process_name": target, "reason": "Iniciando captura de FPS..."}
+            except OSError as exc:
+                self.process = None
+                self.state = {"available": False, "process_name": target, "reason": f"Não foi possível iniciar PresentMon: {exc}"}
+
+    def _stop_locked(self):
+        old = self.process
+        self.process = None
+        if old and old.poll() is None:
+            try:
+                old.terminate()
+            except OSError:
+                pass
+
+    def _read_output(self, process: subprocess.Popen, target: str):
+        try:
+            reader = csv.reader(process.stdout)
+            header = None
+            for row in reader:
+                if not row:
+                    continue
+                if header is None:
+                    header = [item.strip() for item in row]
+                    continue
+                try:
+                    index = header.index("MsBetweenDisplayChange")
+                except ValueError:
+                    try:
+                        index = header.index("MsBetweenPresents")
+                    except ValueError:
+                        continue
+                if index >= len(row):
+                    continue
+                try:
+                    frame_ms = float(row[index].strip())
+                except (ValueError, TypeError):
+                    continue
+                if not 0.1 <= frame_ms <= 1000:
+                    continue
+                with self.lock:
+                    if self.target != target:
+                        return
+                    self.samples.append((1000.0 / frame_ms, frame_ms))
+                    fps = mean(sample[0] for sample in self.samples)
+                    frametime = mean(sample[1] for sample in self.samples)
+                    self.state = {"available": True, "process_name": target, "fps": fps, "frametime_ms": frametime}
+        except (OSError, ValueError):
+            pass
+        finally:
+            with self.lock:
+                if self.target == target and process.poll() is not None and not self.samples:
+                    self.state = {"available": False, "process_name": target,
+                                  "reason": "PresentMon não conseguiu capturar este jogo. Verifique a permissão Performance Log Users do Windows."}
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            if self.process and self.process.poll() is not None and not self.samples:
+                self.state = {"available": False, "process_name": self.target,
+                              "reason": "Captura indisponível. O Windows pode exigir a permissão Performance Log Users."}
+            return dict(self.state)
+
+
+gaming_telemetry = GamingTelemetry()
+
+
+def read_lhm_sensors() -> list[dict]:
+    """Read optional LibreHardwareMonitor local JSON endpoint."""
+    try:
+        with urlopen("http://127.0.0.1:8085/data.json", timeout=0.35) as response:
+            tree = json.loads(response.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return []
+
+    sensors: list[dict] = []
+
+    def walk(node, parents=()):
+        if isinstance(node, dict):
+            label = str(node.get("Text") or node.get("Name") or "")
+            path = parents + ((label,) if label else ())
+            raw = node.get("Value")
+            if raw is not None:
+                text_value = str(raw).strip()
+                cleaned = text_value.replace(",", ".").replace("°C", "").replace("MHz", "").replace("RPM", "").replace("W", "").replace("%", "").strip()
+                try:
+                    value = float(cleaned)
+                    sensors.append({"name": label, "hardware": " / ".join(parents), "value": value,
+                                    "raw": text_value, "sensor_type": str(node.get("Type") or node.get("SensorType") or "")})
+                except ValueError:
+                    pass
+            for child in node.get("Children", []) or []:
+                walk(child, path)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child, parents)
+
+    walk(tree)
+    return sensors
+
+
 def get_metrics() -> dict:
     memory = psutil.virtual_memory()
     gpu = {"available": False, "reason": "nvidia-smi não encontrado ou GPU NVIDIA indisponível"}
@@ -95,16 +251,34 @@ def get_metrics() -> dict:
         temperatures = {"available": True, "gpu_c": float(values[2])}
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
         pass
+    sensors = read_lhm_sensors()
+    cpu_temp = next((item["value"] for item in sensors
+                     if "temp" in (item["name"] + item["sensor_type"]).lower()
+                     and any(tag in item["hardware"].lower() for tag in ("cpu", "processor", "ryzen", "intel core"))), None)
+    if cpu_temp is not None:
+        temperatures["cpu_c"] = cpu_temp
+    gaming_process = next((p.info.get("name") for p in psutil.process_iter(["name"])
+                           if p.info.get("name") and p.info["name"].lower() in {
+                               "tslgame.exe", "pubg.exe", "cs2.exe", "valorant-win64-shipping.exe",
+                               "fortniteclient-win64-shipping.exe", "r5apex.exe", "overwatch.exe",
+                               "gta5.exe", "minecraft.exe", "rocketleague.exe", "eldenring.exe",
+                               "dota2.exe", "league of legends.exe"
+                           }), None)
+    gaming_telemetry.set_target(gaming_process)
+    disk = psutil.disk_usage(str(Path.home().anchor or "/"))
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "host": socket.gethostname(),
-        "cpu": {"usage_percent": psutil.cpu_percent(interval=None)},
+        "cpu": {"usage_percent": psutil.cpu_percent(interval=None), "temperature_c": cpu_temp},
         "memory": {
             "total_bytes": memory.total, "used_bytes": memory.used,
             "available_bytes": memory.available, "usage_percent": memory.percent,
         },
         "gpu": gpu,
         "temperatures": temperatures,
+        "sensors": sensors,
+        "disk": {"total_bytes": disk.total, "used_bytes": disk.used, "free_bytes": disk.free, "usage_percent": disk.percent},
+        "gaming": gaming_telemetry.snapshot(),
     }
 
 
