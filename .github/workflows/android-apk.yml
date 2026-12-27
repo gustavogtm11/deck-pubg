@@ -1,21 +1,18 @@
-name: Build Android APK and Windows editor
-
+name: Build Android APK and local Windows web package
 permissions:
   contents: write
-
 concurrency:
-  group: deck-build-${{ github.ref }}
+  group: deck-build-\${{ github.ref }}
   cancel-in-progress: true
-
 on:
   workflow_dispatch:
   push:
     paths:
       - "app/**"
       - "agent/**"
-      - "installer/**"
+      - "Iniciar-PUBGDeck.bat"
       - ".github/workflows/android-apk.yml"
-
+      - "README.md"
 jobs:
   test-agent:
     runs-on: ubuntu-latest
@@ -34,38 +31,24 @@ jobs:
           python -m unittest -v test_deck_storage.py
           python -m unittest -v test_editor_persistence.py
           python -m unittest -v test_agent_security.py
-
-  build-windows:
+  package-local-web:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: agent
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install Windows editor dependencies
-        run: pip install -r requirements.txt pyinstaller
-      - name: Build Windows executable
-        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck --hidden-import main --hidden-import deck_schema --hidden-import storage --hidden-import security --hidden-import action_runner --hidden-import pycaw.pycaw --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.lifespan.on --collect-all PySide6 --collect-all pyautogui --collect-all pycaw --collect-all comtypes windows_editor.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pubg-deck-windows
-          path: agent/dist/PUBGDeck.exe
-          if-no-files-found: error
-      - name: Install Inno Setup
-        run: choco install innosetup --no-progress --yes
-      - name: Build Windows installer
+      - name: Prepare local web package
         shell: pwsh
-        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/PUBGDeck.iss'
-        working-directory: .
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/PUBGDeck-Web | Out-Null
+          Copy-Item agent dist/PUBGDeck-Web/agent -Recurse
+          Copy-Item Iniciar-PUBGDeck.bat dist/PUBGDeck-Web/
+          Copy-Item README.md dist/PUBGDeck-Web/
+          Remove-Item dist/PUBGDeck-Web/agent/__pycache__ -Recurse -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist/PUBGDeck-Web/* -DestinationPath dist/PUBGDeck-Web.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: pubg-deck-windows-installer
-          path: installer/PUBGDeck-Setup.exe
+          name: pubg-deck-local-web
+          path: dist/PUBGDeck-Web.zip
           if-no-files-found: error
-
   build-android:
     runs-on: ubuntu-latest
     defaults:
@@ -100,21 +83,15 @@ jobs:
           name: pubg-deck-debug-apk
           path: app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
   publish-release:
     runs-on: ubuntu-latest
-    needs: [test-agent, build-windows, build-android]
+    needs: [test-agent, package-local-web, build-android]
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     steps:
-      - name: Download Windows installer
+      - name: Download local Windows web package
         uses: actions/download-artifact@v4
         with:
-          name: pubg-deck-windows-installer
-          path: release-assets
-      - name: Download portable Windows executable
-        uses: actions/download-artifact@v4
-        with:
-          name: pubg-deck-windows
+          name: pubg-deck-local-web
           path: release-assets
       - name: Download Android APK
         uses: actions/download-artifact@v4
@@ -124,11 +101,10 @@ jobs:
       - name: Publish downloadable release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: PUBG Deck build ${{ github.run_number }}
+          tag_name: build-\${{ github.run_number }}
+          name: PUBG Deck build \${{ github.run_number }}
           make_latest: true
           fail_on_unmatched_files: true
           files: |
-            release-assets/PUBGDeck-Setup.exe
-            release-assets/PUBGDeck.exe
+            release-assets/PUBGDeck-Web.zip
             release-assets/app-debug.apk
