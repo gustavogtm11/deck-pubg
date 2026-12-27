@@ -60,6 +60,15 @@ if errorlevel 1 (
   exit /b 1
 )
 
+REM Allow tablet connections on trusted private Wi-Fi networks.
+net session >nul 2>&1
+if errorlevel 1 (
+  echo [PUBG Deck] Solicitando permissao para liberar a conexao na rede privada...
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall add rule name=PUBG-Deck-Agent dir=in action=allow protocol=TCP localport=8765 profile=private' -Verb RunAs -Wait"
+) else (
+  netsh advfirewall firewall add rule name="PUBG-Deck-Agent" dir=in action=allow protocol=TCP localport=8765 profile=private >nul 2>&1
+)
+
 echo [PUBG Deck] Iniciando servidor local...
 start "" cmd /c "timeout /t 3 /nobreak >nul & start http://127.0.0.1:8765/editor"
 ".venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8765
