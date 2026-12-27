@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
-from deck_schema import ActionConfig, DeckButton, DeckConfig, DeckPage, ButtonStyle, new_id
+from deck_schema import ActionConfig, DeckButton, DeckConfig, DeckPage, DeckProfile, ButtonStyle
 from storage import DeckStorage
 from security import PairingManager
 
@@ -191,6 +191,9 @@ class MainWindow(QMainWindow):
         selectors.addWidget(self.profile_combo, 2)
         selectors.addWidget(QLabel("Página"))
         selectors.addWidget(self.page_combo, 2)
+        self.add_profile_btn = QPushButton("+ Novo perfil")
+        self.add_profile_btn.clicked.connect(self.add_profile)
+        selectors.addWidget(self.add_profile_btn)
         self.add_page_btn = QPushButton("+ Nova página")
         self.add_page_btn.clicked.connect(self.add_page)
         selectors.addWidget(self.add_page_btn)
@@ -210,6 +213,23 @@ class MainWindow(QMainWindow):
         panel.setStyleSheet("color:#E7E3D8")
         form = QFormLayout(panel)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.profile_name_edit = QLineEdit()
+        self.profile_name_edit.editingFinished.connect(self.save_profile_properties)
+        form.addRow("Nome do perfil", self.profile_name_edit)
+        self.theme_combo = QComboBox()
+        for label, value in [("PUBG Tactical", "pubg"), ("Cyber Neon", "cyber"), ("Toxic Green", "toxic"), ("Violet Pulse", "violet"), ("Clean Light", "light")]:
+            self.theme_combo.addItem(label, value)
+        self.theme_combo.currentIndexChanged.connect(self.save_theme)
+        form.addRow("Tema do deck", self.theme_combo)
+        self.page_name_edit = QLineEdit()
+        self.page_name_edit.editingFinished.connect(self.save_page_properties)
+        form.addRow("Nome da página", self.page_name_edit)
+        self.delete_page_btn = QPushButton("Excluir página")
+        self.delete_page_btn.clicked.connect(self.delete_page)
+        form.addRow(self.delete_page_btn)
+        self.delete_profile_btn = QPushButton("Excluir perfil")
+        self.delete_profile_btn.clicked.connect(self.delete_profile)
+        form.addRow(self.delete_profile_btn)
         self.columns = self.spin(1, 12)
         self.rows = self.spin(1, 12)
         self.columns.valueChanged.connect(self.grid_changed)
@@ -241,6 +261,12 @@ class MainWindow(QMainWindow):
         form.addRow("Cor de fundo", self.bg_edit)
         form.addRow("Cor do texto", self.fg_edit)
         form.addRow("Cor da borda", self.border_edit)
+        self.icon_edit = QLineEdit()
+        self.image_edit = QLineEdit()
+        self.icon_edit.editingFinished.connect(self.save_button_properties)
+        self.image_edit.editingFinished.connect(self.save_button_properties)
+        form.addRow("Ícone (nome Lucide)", self.icon_edit)
+        form.addRow("Imagem (caminho/URL)", self.image_edit)
         self.params_edit = QPlainTextEdit()
         self.params_edit.setPlaceholderText('Parâmetros JSON. Ex.: {"path":"C:\\\\Games\\\\..."}')
         self.params_edit.setMaximumHeight(115)
@@ -379,16 +405,30 @@ class MainWindow(QMainWindow):
     def update_properties(self):
         button = self.selected_button()
         enabled = button is not None
-        for widget in (self.label_edit, self.action_combo, self.width_spin, self.height_spin,
-                       self.bg_edit, self.fg_edit, self.border_edit, self.params_edit,
-                       self.save_params_btn, self.delete_btn):
+        for widget in (self.profile_name_edit, self.theme_combo, self.page_name_edit,
+                       self.delete_page_btn, self.delete_profile_btn, self.label_edit, self.action_combo,
+                       self.width_spin, self.height_spin, self.bg_edit, self.fg_edit, self.border_edit,
+                       self.icon_edit, self.image_edit, self.params_edit, self.save_params_btn, self.delete_btn):
             widget.setEnabled(enabled)
+        profile = self.current_profile()
+        page = self.current_page()
+        self.profile_name_edit.blockSignals(True)
+        self.profile_name_edit.setText(profile.name if profile else "")
+        self.profile_name_edit.blockSignals(False)
+        self.theme_combo.blockSignals(True)
+        self.theme_combo.setCurrentIndex(max(0, self.theme_combo.findData(self.config.theme)))
+        self.theme_combo.blockSignals(False)
+        self.page_name_edit.blockSignals(True)
+        self.page_name_edit.setText(page.name if page else "")
+        self.page_name_edit.blockSignals(False)
         if not button:
             self.label_edit.clear()
             self.params_edit.clear()
+            self.icon_edit.clear()
+            self.image_edit.clear()
             return
         controls = (self.label_edit, self.action_combo, self.width_spin, self.height_spin,
-                    self.bg_edit, self.fg_edit, self.border_edit, self.params_edit)
+                    self.bg_edit, self.fg_edit, self.border_edit, self.icon_edit, self.image_edit, self.params_edit)
         for control in controls:
             control.blockSignals(True)
         self.label_edit.setText(button.label)
@@ -398,6 +438,8 @@ class MainWindow(QMainWindow):
         self.bg_edit.setText(button.style.background)
         self.fg_edit.setText(button.style.foreground)
         self.border_edit.setText(button.style.border)
+        self.icon_edit.setText(button.style.icon or "")
+        self.image_edit.setText(button.style.image or "")
         self.params_edit.setPlainText(json.dumps(button.action.parameters, ensure_ascii=False, indent=2))
         for control in controls:
             control.blockSignals(False)
@@ -420,6 +462,8 @@ class MainWindow(QMainWindow):
                 "background": self.bg_edit.text().strip() or "#252C30",
                 "foreground": self.fg_edit.text().strip() or "#F3F0E8",
                 "border": self.border_edit.text().strip() or "#D9A441",
+                "icon": self.icon_edit.text().strip() or None,
+                "image": self.image_edit.text().strip() or None,
             })
             candidate = DeckButton.model_validate(data)
             if candidate.x + candidate.width > page.columns or candidate.y + candidate.height > page.rows:
@@ -469,6 +513,64 @@ class MainWindow(QMainWindow):
         page.buttons = [b for b in page.buttons if b.id != self.selected_button_id]
         self.selected_button_id = None
         self.persist()
+        self.refresh_page()
+
+    def save_profile_properties(self):
+        profile = self.current_profile()
+        if not profile:
+            return
+        profile.name = self.profile_name_edit.text().strip() or profile.name
+        self.persist()
+        self.refresh_profiles()
+
+    def save_page_properties(self):
+        page = self.current_page()
+        if not page:
+            return
+        page.name = self.page_name_edit.text().strip() or page.name
+        page_id = page.id
+        self.persist()
+        self.refresh_pages()
+        self.page_combo.setCurrentIndex(self.page_combo.findData(page_id))
+
+    def save_theme(self, _index):
+        self.config.theme = self.theme_combo.currentData()
+        self.persist()
+
+    def add_profile(self):
+        profile = DeckProfile(name=f"Perfil {len(self.config.profiles) + 1}",
+                              pages=[DeckPage(name="Página 1", columns=4, rows=3)])
+        self.config.profiles.append(profile)
+        self.config.active_profile_id = profile.id
+        self.persist()
+        self.refresh_profiles()
+        self.profile_combo.setCurrentIndex(self.profile_combo.findData(profile.id))
+        self.refresh_page()
+
+    def delete_profile(self):
+        profile = self.current_profile()
+        if not profile or len(self.config.profiles) <= 1:
+            QMessageBox.information(self, "Perfil", "O deck precisa manter pelo menos um perfil.")
+            return
+        self.config.profiles = [item for item in self.config.profiles if item.id != profile.id]
+        self.config.active_profile_id = self.config.profiles[0].id
+        self.selected_button_id = None
+        self.persist()
+        self.refresh_profiles()
+        self.refresh_page()
+
+    def delete_page(self):
+        profile = self.current_profile()
+        page = self.current_page()
+        if not profile or not page:
+            return
+        if len(profile.pages) <= 1:
+            QMessageBox.information(self, "Página", "O perfil precisa manter pelo menos uma página.")
+            return
+        profile.pages = [item for item in profile.pages if item.id != page.id]
+        self.selected_button_id = None
+        self.persist()
+        self.refresh_pages()
         self.refresh_page()
 
     def add_page(self):
