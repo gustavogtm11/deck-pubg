@@ -100,6 +100,6 @@ if errorlevel 1 (
 )
 
 echo [PUBG Deck] Iniciando servidor local...
-start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; $edge = @('$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe', '$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($edge) { Start-Process -FilePath $edge -ArgumentList '--app=http://127.0.0.1:8765/editor' } else { Start-Process 'http://127.0.0.1:8765/editor' }"
+start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; $edge = @((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'), (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($edge) { Start-Process -FilePath $edge -ArgumentList '--app=http://127.0.0.1:8765/editor' } else { Start-Process 'http://127.0.0.1:8765/editor' }"
 ".venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8765
 pause
