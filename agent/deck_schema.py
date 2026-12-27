@@ -19,7 +19,7 @@ ActionType = Literal[
     "none", "open_app", "open_url", "keyboard_shortcut",
     "app_volume", "system_volume", "media_play_pause", "media_next",
     "media_previous", "show_desktop", "lock_workstation",
-    "launch_task_manager", "navigate_page",
+    "launch_task_manager", "navigate_page", "open_windows_settings", "open_sound_settings", "open_display_settings", "open_network_settings", "open_bluetooth_settings", "open_explorer", "open_downloads", "open_documents", "open_calculator", "open_notepad", "launch_snipping_tool", "minimize_all", "task_view", "switch_window", "browser_new_tab", "browser_close_tab", "browser_refresh", "take_screenshot",
 ]
 
 
