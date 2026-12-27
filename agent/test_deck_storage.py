@@ -1,0 +1,37 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from deck_schema import DeckConfig, starter_config
+from storage import DeckStorage
+
+
+class DeckStorageTests(unittest.TestCase):
+    def test_creates_starter_deck_and_persists_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DeckStorage(Path(directory) / "deck.sqlite3")
+            first = store.load()
+            self.assertEqual(first.schema_version, 1)
+            self.assertEqual(len(first.profiles), 2)
+            self.assertEqual(first.profiles[0].name, "PUBG")
+
+            reloaded = DeckStorage(Path(directory) / "deck.sqlite3").load()
+            self.assertEqual(reloaded.model_dump(), first.model_dump())
+
+    def test_save_increments_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DeckStorage(Path(directory) / "deck.sqlite3")
+            initial = store.load()
+            updated = store.save(initial.model_copy(update={"theme": "cyber"}))
+            self.assertEqual(updated.revision, initial.revision + 1)
+            self.assertEqual(store.load().theme, "cyber")
+
+    def test_rejects_unknown_action_type(self):
+        raw = starter_config().model_dump()
+        raw["profiles"][0]["pages"][0]["buttons"][0]["action"]["type"] = "run_arbitrary_shell"
+        with self.assertRaises(ValueError):
+            DeckConfig.model_validate(raw)
+
+
+if __name__ == "__main__":
+    unittest.main()
