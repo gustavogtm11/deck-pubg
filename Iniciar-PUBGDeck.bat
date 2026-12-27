@@ -60,6 +60,14 @@ if errorlevel 1 (
   exit /b 1
 )
 
+REM Download the official PresentMon CLI for live FPS and frame-time telemetry.
+set "PUBGDECK_TOOLS=%LOCALAPPDATA%\PUBGDeck\tools"
+if not exist "%PUBGDECK_TOOLS%" mkdir "%PUBGDECK_TOOLS%"
+if not exist "%PUBGDECK_TOOLS%\PresentMon-2.6.1-x64.exe" (
+  echo [PUBG Deck] Baixando o monitor oficial de FPS PresentMon...
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -Uri 'https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe' -OutFile '%PUBGDECK_TOOLS%\PresentMon-2.6.1-x64.exe' -UseBasicParsing; Write-Host 'PresentMon instalado.' } catch { Write-Host 'Nao foi possivel baixar PresentMon. O restante do PUBG Deck continuara funcionando, mas FPS ficara indisponivel.' }"
+)
+
 REM Permit tablet access on any Windows network profile, but only from the local subnet.
 REM This also covers Wi-Fi networks that Windows classified as Public.
 net session >nul 2>&1
