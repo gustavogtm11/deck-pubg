@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import time
 from datetime import datetime, timezone
 
 import psutil
-from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -17,6 +18,7 @@ from storage import DeckStorage
 app = FastAPI(title="PUBG Deck Windows Agent", version="0.4.0")
 deck_storage = DeckStorage()
 pairing = PairingManager()
+PAIR_ATTEMPTS: dict[str, list[float]] = {}
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,10 +66,18 @@ def health() -> dict:
 
 
 @app.post("/api/v1/pair")
-def pair_device(request: PairRequest) -> dict:
+def pair_device(request: PairRequest, http_request: Request) -> dict:
+    client_ip = http_request.client.host if http_request.client else "unknown"
+    now = time.monotonic()
+    recent = [stamp for stamp in PAIR_ATTEMPTS.get(client_ip, []) if now - stamp < 60]
+    if len(recent) >= 5:
+        raise HTTPException(status_code=429, detail="Muitas tentativas. Aguarde um minuto e tente novamente.")
+    recent.append(now)
+    PAIR_ATTEMPTS[client_ip] = recent
     token = pairing.pair(request.code)
     if not token:
         raise HTTPException(status_code=403, detail="Código de pareamento incorreto.")
+    PAIR_ATTEMPTS.pop(client_ip, None)
     return {"token": token, "host": socket.gethostname()}
 
 
@@ -124,11 +134,3 @@ def run_action(request: ActionRequest, authorization: str | None = Header(defaul
         raise HTTPException(status_code=500, detail=f"Falha ao executar ação: {type(exc).__name__}") from exc
 
 
-@app.websocket("/ws/metrics")
-async def metrics_socket(websocket: WebSocket):
-    await websocket.close(code=1008, reason="Use /api/v1/metrics com autenticação de pareamento.")
-
-
-@app.get("/api/v1/pairing-info")
-def pairing_info():
-    return {"code": pairing.code, "port": 8765}
