@@ -51,6 +51,10 @@ export default function App() {
     ]);
     const nextDeck = values[0] as Deck;
     setDeck(nextDeck);
+    if (nextDeck.theme in themes) {
+      setTheme(nextDeck.theme as ThemeKey);
+      localStorage.setItem('deck-theme', nextDeck.theme);
+    }
     setMetrics(values[1] as Metrics);
     setConnected(true);
     const active = nextDeck.profiles.find(p => p.id === profileId) || nextDeck.profiles.find(p => p.id === nextDeck.active_profile_id) || nextDeck.profiles[0];
@@ -166,8 +170,6 @@ export default function App() {
         {connected && <button className="secondary" onClick={() => {setConnected(false);setToken('');setDeck(null);localStorage.removeItem('deck-token');}}>DESCONECTAR DISPOSITIVO</button>}
         {notice && <p className="notice">{notice}</p>}
       </div>
-      <div className="section-title"><span>TEMAS VISUAIS</span><small>SOMENTE APARÊNCIA DO APK</small></div>
-      <div className="theme-grid">{(Object.entries(themes) as [ThemeKey, typeof themes[ThemeKey]][]).map(([key,value])=><button key={key} className={theme===key?'theme-card selected':'theme-card'} onClick={()=>{setTheme(key);localStorage.setItem('deck-theme',key);}}><div className="swatches">{[value.colors.bg,value.colors.panel,value.colors.accent,value.colors.accent2].map(c=><i key={c} style={{background:c}}/>)}</div><strong>{value.label}</strong><small>{value.description}</small></button>)}</div>
       <div className="panel safety"><LockKeyhole size={18}/><p>O PIN autoriza o pareamento. Depois disso, o aplicativo usa um token local. Os comandos só são aceitos se o botão e a ação coincidirem com o layout salvo no Windows.</p></div>
     </section>}
     <footer><span>PUBG DECK</span><span>LOCAL • PRIVATE • GAMING</span></footer>
