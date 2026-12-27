@@ -1,24 +1,62 @@
-# Plano inicial do produto
+# Plano do produto e arquitetura
 
-## Navegação
-1. **Painel**: CPU, GPU, RAM, temperaturas, frequência e rede.
-2. **PUBG**: abrir o jogo, atalhos configuráveis e perfil visual do jogo.
-3. **Áudio**: volume geral, dispositivos e mixer por aplicativo quando suportado.
-4. **Sistema**: processos, memória, rede e atalhos para ferramentas do Windows.
-5. **Personalizar**: páginas, widgets, ordem, tamanho e temas.
+## Regra central de experiência
+**O Windows é o editor e a fonte de verdade das configurações. O Android é um controle remoto de execução, somente leitura.**
 
-## Temas
-O tema será uma preferência do usuário e poderá ser alterado sem reiniciar o app.
+- No executável Windows, o usuário cria, renomeia, duplica e remove páginas e perfis.
+- O editor Windows permite arrastar, soltar, redimensionar, alinhar e organizar botões/widgets em uma grade livre.
+- Cada botão é totalmente configurável: rótulo, ícone/imagem, cor, tamanho, posição, página, ação, parâmetros e atalho.
+- O APK nunca oferece modo de edição, alças de arraste ou menus de configuração. Toques executam as ações atribuídas.
+- O APK recebe a configuração publicada pelo Windows e mantém uma cópia local somente para exibição/uso offline, quando possível.
+- Alterações feitas no editor Windows são sincronizadas ao Android pela rede Wi-Fi local.
 
-- PUBG Tactical (padrão): #111315, #252A2E, #D9A441, #F07832.
-- Cyber Neon: #080D18, #00D9FF, #8B5CF6.
-- Toxic Green: #0B120E, #73F59A, #C8FF5A.
-- Violet Pulse: #100B1B, #A78BFA, #F472B6.
-- Clean Light: #F3F4F6, #FFFFFF, #20242A, #C66A24.
+## Fluxo de uso
+1. Instalar e abrir o executável Windows.
+2. Parear o celular por QR code ou código local seguro.
+3. No editor Windows, escolher um perfil inicial (PUBG, Stream, Geral).
+4. Personalizar páginas e botões visualmente, por drag-and-drop.
+5. Definir a ação de cada botão usando ações pré-configuradas ou atalhos personalizados.
+6. Publicar/sincronizar o layout para o celular.
+7. No Android, tocar nos botões para executar. Não é possível mover ou editar os controles no deck.
+
+## Navegação e perfis iniciais
+- **Painel**: CPU, GPU, RAM, temperaturas, frequência e rede.
+- **PUBG**: abrir o jogo, atalhos seguros e perfil visual do jogo.
+- **Áudio**: volume geral, dispositivos e mixer por aplicativo quando suportado.
+- **Sistema**: processos, memória, rede e atalhos do Windows.
+- **Stream**: perfil inspirado em Stream Deck, com ações de mídia, áudio, apps e ferramentas de transmissão.
+- Páginas e perfis adicionais são criados no editor Windows.
+
+## Personalização do editor Windows
+- Canvas em grade com arrastar e soltar, redimensionamento e snap opcional.
+- Botões com texto, ícone, imagem, cor, fundo, borda, tamanho e posição configuráveis.
+- Ações selecionadas em catálogo e atalhos de teclado definidos pelo usuário.
+- Ações pré-configuradas entregues no perfil padrão, editáveis e substituíveis.
+- Páginas múltiplas, pastas, navegação entre páginas e perfis por jogo/aplicativo.
+- Backup e restauração das configurações.
+- O editor é o único local de configuração. O APK não será usado para editar o deck.
+
+## Temas Android
+O Android oferece temas visuais selecionáveis no editor Windows, que define qual tema será publicado:
+- PUBG Tactical: grafite, areia, amarelo e laranja.
+- Cyber Neon: ciano e azul elétrico.
+- Toxic Green: verde terminal.
+- Violet Pulse: roxo e magenta.
+- Clean Light: tema claro de alto contraste.
 
 ## Segurança e limites
-- Pareamento local entre celular e PC.
-- Não expor o agente diretamente à internet.
+- Pareamento autenticado na rede local; não expor o agente diretamente à internet.
 - Ações destrutivas, como encerrar processos, exigirão confirmação.
-- Métricas dependem dos sensores e drivers disponíveis.
-- Controles internos do PUBG só serão oferecidos se houver suporte legítimo e seguro.
+- Atalhos de teclado e comandos serão executados pelo agente Windows, não pelo APK diretamente.
+- Não modificar arquivos do PUBG, injetar código no processo do jogo ou contornar anti-cheat.
+- Ações específicas do jogo só serão implementadas quando houver interface legítima e segura.
+- Métricas dependem dos sensores e drivers disponíveis; valores ausentes serão indicados como indisponíveis.
+
+## Etapas de implementação
+1. **Bootstrap**: repositório, protótipo Android, temas iniciais e pipeline de APK.
+2. **Modelo de deck**: esquema de páginas, botões, ações, perfis e persistência local no Windows.
+3. **Editor Windows**: interface de configuração com drag-and-drop e catálogo de ações.
+4. **Sincronização**: pareamento, publicação do layout e atualização em tempo real para Android.
+5. **Execução**: ações Windows, atalhos, áudio, abertura de programas e telemetria.
+6. **Integrações gamer**: sensores reais, métricas GPU/CPU e perfis de jogos.
+7. **Empacotamento**: executável Windows e APK de instalação direta, testes em dispositivos reais.
