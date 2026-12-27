@@ -1,5 +1,9 @@
 name: Build Android APK and Windows editor
 
+concurrency:
+  group: deck-build-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
