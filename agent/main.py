@@ -101,6 +101,7 @@ def available_actions(authorization: str | None = Header(default=None)) -> dict:
         {"type": "open_url", "label": "Abrir endereço", "parameters": ["url"]},
         {"type": "keyboard_shortcut", "label": "Atalho de teclado", "parameters": ["keys"]},
         {"type": "system_volume", "label": "Ajustar volume geral", "parameters": ["direction", "step"]},
+        {"type": "app_volume", "label": "Volume de aplicativo", "parameters": ["process", "level"]},
         {"type": "media_play_pause", "label": "Reproduzir / pausar", "parameters": []},
         {"type": "media_next", "label": "Próxima faixa", "parameters": []},
         {"type": "media_previous", "label": "Faixa anterior", "parameters": []},
