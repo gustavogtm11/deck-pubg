@@ -36,6 +36,17 @@ O **executável Windows é o editor e a central de configuração**. O **APK And
 - Ações permitidas: abrir aplicativo/atalho, abrir endereço HTTP/HTTPS, atalhos de teclado permitidos, volume geral, comandos de mídia, mostrar área de trabalho, bloquear estação e abrir Gerenciador de Tarefas.
 - Não há execução de comandos de shell arbitrários.
 
+## Instalação (arquivos gerados pelo GitHub Actions)
+
+Na página de uma execução concluída em **Actions**, baixe os artefatos:
+- `pubg-deck-windows-installer`: instalador `PUBGDeck-Setup.exe`.
+- `pubg-deck-windows`: executável portátil `PUBGDeck.exe`.
+- `pubg-deck-debug-apk`: APK Android instalável diretamente.
+
+No Windows, execute o instalador e permita o acesso à rede privada quando o Firewall do Windows solicitar. Abra o PUBG Deck, mantenha o PC e o Android na mesma rede Wi-Fi, informe no APK o IP e o PIN exibidos no editor e toque em **Parear e sincronizar**. Não publique nem encaminhe a porta 8765 para a internet.
+
+O APK atual é uma compilação **debug**, adequada para instalação manual e testes, não um pacote de produção assinado. O Windows installer ainda não possui assinatura digital, portanto o SmartScreen pode exibir o aviso de editor desconhecido.
+
 ## Arquitetura
 
 - Android: React + TypeScript + Capacitor.
