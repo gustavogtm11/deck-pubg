@@ -48,10 +48,10 @@ export default function App() {
     if (!targetBaseUrl) throw new Error('Informe o IP do computador na rede Wi-Fi.');
     let response: Response;
     try {
-      response = await fetch(targetBaseUrl + path, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}), ...init.headers }
-      });
+      const headers = new Headers(init.headers || {});
+      if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+      if (bearer) headers.set('Authorization', 'Bearer ' + bearer);
+      response = await fetch(targetBaseUrl + path, { ...init, headers });
     } catch (error) {
       if (error instanceof TypeError) throw new Error('Não foi possível alcançar o PC em ' + targetBaseUrl + '. Confirme se o PUBG Deck está aberto no Windows, se a rede Wi-Fi é a mesma e se o Firewall permitiu a porta 8765.');
       throw error;
