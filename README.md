@@ -107,4 +107,4 @@ Depois, compile o projeto Android pelo Gradle/Android Studio.
 - No editor, marque **Abrir o PUBG Deck automaticamente quando o Windows iniciar** para registrar a inicialização no perfil atual do Windows. A opção pode ser desativada no mesmo local.
 - O aplicativo Android usa a largura total da tela e respeita uma área superior para a barra de status do sistema.
 
-A descoberta automática depende de o roteador permitir broadcasts entre os dispositivos. Redes de convidados ou isolamento de clientes podem bloquear esse tráfego mesmo quando a API TCP funciona.
+O pareamento por QR/IP não depende de descoberta por broadcast. PC e tablet ainda precisam estar na mesma rede local e sem isolamento entre clientes.
