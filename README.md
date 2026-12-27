@@ -20,19 +20,19 @@ O **editor é uma aplicação web local**, aberta em `http://127.0.0.1:8765/edit
 - Configurar tema global do deck.
 - Editar rótulo, ação, parâmetros JSON, tamanho, cores, ícone e referência de imagem.
 - Persistência SQLite local em `%LOCALAPPDATA%\PUBGDeck\deck.sqlite3`.
-- Exibe IP local e PIN de pareamento.
+- Exibe QR Code de pareamento e IP local, com conexão automática ao ler o código.
 
 ### Android
 - APK instalável diretamente, sem Play Store.
 - Recebe perfis, páginas, linhas, colunas e botões do Windows.
 - Renderiza a grade de forma responsiva para smartphones e tablets.
 - Layout somente leitura: não há edição, arraste nem reposicionamento no APK.
-- Mostra métricas reais de CPU e RAM e, quando disponível, uso/memória/temperatura de GPU NVIDIA via nvidia-smi.
+- Painel com indicadores selecionáveis de CPU, GPU, RAM, temperatura, VRAM, FPS, frame time, disco, rede, clocks e ventoinhas. Os indicadores dependem dos sensores e ferramentas disponíveis no PC.
 - Temas aplicados a partir da configuração Windows.
 - Exibe ícones conhecidos e imagens configuradas por URL acessível ao celular.
 
 ### Comunicação e ações
-- Pareamento inicial por PIN de seis dígitos.
+- Pareamento automático por QR Code ou manual por IP e PIN de seis dígitos.
 - Token local após pareamento e limite de tentativas incorretas.
 - O agente valida se o botão e a ação recebidos correspondem ao layout salvo no Windows.
 - Ações permitidas: abrir aplicativo/atalho, abrir endereço HTTP/HTTPS, atalhos de teclado permitidos, volume geral, comandos de mídia, mostrar área de trabalho, bloquear estação e abrir Gerenciador de Tarefas.
@@ -47,7 +47,20 @@ O **editor é uma aplicação web local**, aberta em `http://127.0.0.1:8765/edit
 5. O navegador abre o editor local. Mantenha a janela do terminal aberta enquanto usar o deck.
 6. Para conectar o APK, deixe o celular na mesma rede Wi-Fi e informe o IP e o PIN de pareamento mostrados no topo do editor.
 
-Não há deploy, domínio, hospedagem ou instalador Windows. A primeira inicialização precisa de internet para baixar as dependências Python. O agente usa a porta 8765 para a conexão com o APK. Não encaminhe essa porta para a internet.
+Não há deploy, domínio, hospedagem ou instalador Windows. A primeira inicialização precisa de internet para baixar as dependências Python e o PresentMon oficial (para FPS). O agente usa a porta 8765 para a conexão com o APK. Não encaminhe essa porta para a internet.
+
+## Conexão e diagnóstico
+
+- O QR Code contém o IP local, a porta e o PIN. Depois da leitura, o APK testa o agente, faz o pareamento e carrega o deck sem exigir um segundo toque.
+- O launcher cria uma regra do Firewall do Windows para a porta TCP 8765, limitada à sub-rede local. Se o UAC for recusado, execute o launcher como Administrador.
+- PC e tablet precisam estar na mesma rede local. Redes de convidados, isolamento de clientes/AP isolation, VPNs ou redes mesh com isolamento podem impedir a comunicação mesmo com o mesmo nome de Wi-Fi.
+- Se a conexão falhar, abra `http://127.0.0.1:8765/health` no navegador do PC. Deve aparecer `status: ok`. No tablet, o erro agora informa o endereço do PC e os pontos básicos a conferir.
+
+## Telemetria gamer
+
+- **PresentMon** é baixado pelo launcher para coletar FPS e frame time do jogo em execução. O projeto usa o executável oficial da Intel/GameTechDev.
+- Para sensores adicionais de CPU, GPU, clocks, potência e ventoinhas, o agente tenta ler o endpoint local `http://127.0.0.1:8085/data.json` do LibreHardwareMonitor, se estiver instalado e com o servidor HTTP ativado.
+- A disponibilidade de sensores varia conforme placa-mãe, processador, GPU, driver e permissões do Windows. O aplicativo não inventa valores: quando o sensor não está disponível, mostra `--`.
 
 ## Arquitetura
 
@@ -59,11 +72,12 @@ Não há deploy, domínio, hospedagem ou instalador Windows. A primeira iniciali
 
 ## Limitações que ainda faltam
 
-- Sensores NVIDIA estão disponíveis via nvidia-smi; temperatura de CPU e sensores AMD/Intel ainda faltam.
+- Sensores NVIDIA são lidos via nvidia-smi. Temperatura de CPU, clocks e ventoinhas dependem do endpoint local do LibreHardwareMonitor (quando instalado e com servidor HTTP ativado).
 - Mixer individual por aplicativo tem ação de volume fixa configurável por botão; painel visual com sliders por aplicativo ainda falta.
 - Seletor de arquivos/imagens e biblioteca de ícones ainda precisam de refinamento. O editor aceita nomes de ícones e URLs de imagem.
 - Backup/importação/exportação ainda não tem interface.
 - A conexão HTTP local é indicada apenas para rede Wi-Fi privada confiável. Não encaminhe a porta 8765 para a internet.
+- FPS e frame time são capturados pelo PresentMon quando há jogo reconhecido em execução. Em algumas instalações, o Windows exige adicionar o usuário ao grupo **Performance Log Users** e entrar novamente na sessão.
 - O projeto ainda precisa de testes em aparelhos Android reais e em diferentes tamanhos/orientações.
 - O APK gerado é debug, não é uma versão de produção assinada.
 
