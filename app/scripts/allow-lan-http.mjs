@@ -50,7 +50,7 @@ const pluginSource = [
   '    @PluginMethod',
   '    public void discover(PluginCall call) {',
   '        new Thread(() -> {',
-  '            try (DatagramSocket socket = new DatagramSocket(0)) {',
+  '            try (DatagramSocket socket = new DatagramSocket(8766)) {',
   '                socket.setBroadcast(true);',
   '                socket.setSoTimeout(9000);',
   '                byte[] buffer = new byte[2048];',
