@@ -60,7 +60,8 @@ def execute_action(action: ActionConfig) -> dict:
         if any(key not in allowed for key in normalized):
             raise ActionError("O atalho contém tecla não permitida.")
         import pyautogui
-        pyautogui.hotkey(*[key.lower() for key in normalized])
+        aliases = {"prtsc": "printscreen", "pgup": "pageup", "pgdn": "pagedown"}
+        pyautogui.hotkey(*[aliases.get(key.lower(), key.lower()) for key in normalized])
         return {"ok": True, "message": "Atalho enviado."}
 
     if kind == "system_volume":
