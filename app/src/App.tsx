@@ -96,7 +96,8 @@ export default function App() {
   const doAction = async (button: DeckButton) => {
     if (!button.enabled || !connected) return;
     if (button.action.type === 'navigate_page') {
-      const next = profile?.pages.findIndex(p => p.id === button.action.parameters.page_id);
+      const pageId = String(button.action.parameters.page_id || '');
+      const next = profile?.pages.findIndex(p => p.id === pageId);
       if (next !== undefined && next >= 0) setPageIndex(next);
       return;
     }
@@ -134,7 +135,7 @@ export default function App() {
           <button className="icon-button" onClick={() => refresh()} title="Atualizar layout"><RefreshCw size={16}/></button>
         </div>
         {profile && profile.pages.length > 1 && <div className="page-tabs"><button className="icon-button" onClick={() => setPageIndex(i => Math.max(0, i-1))} disabled={pageIndex===0}><ChevronLeft size={16}/></button>{profile.pages.map((p,i)=><button key={p.id} className={i===pageIndex?'page-tab active':'page-tab'} onClick={()=>setPageIndex(i)}>{p.name}</button>)}<button className="icon-button" onClick={() => setPageIndex(i => Math.min(profile.pages.length-1, i+1))} disabled={pageIndex>=profile.pages.length-1}><ChevronRight size={16}/></button></div>}
-        <div className="deck-grid" style={{gridTemplateColumns:'repeat(' + page.columns + ', minmax(0, 1fr))',gridTemplateRows:'repeat(' + page.rows + ', minmax(76px, 1fr))'}}>
+        <div className="deck-grid" style={{gridTemplateColumns:'repeat(' + page.columns + ', minmax(0, 1fr))',gridTemplateRows:'repeat(' + page.rows + ', minmax(52px, 1fr))', aspectRatio:page.columns + ' / ' + page.rows}}>
           {page.buttons.map(button => <button key={button.id} disabled={!button.enabled || busy} className="deck-button" onClick={() => doAction(button)} style={{gridColumn:(button.x+1) + ' / span ' + button.width,gridRow:(button.y+1) + ' / span ' + button.height,background:button.style.background,color:button.style.foreground,borderColor:button.style.border,borderWidth:button.style.border_width,borderRadius:button.style.radius,fontSize:'clamp(9px, ' + button.style.font_size + 'px, 20px)'}}>
             {button.style.image && <img src={button.style.image} alt="" />}
             <span>{button.label}</span>
