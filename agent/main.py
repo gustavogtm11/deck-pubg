@@ -218,6 +218,7 @@ def available_actions(authorization: str | None = Header(default=None)) -> dict:
         {"type": "browser_close_tab", "label": "Fechar aba", "parameters": []},
         {"type": "browser_refresh", "label": "Atualizar página", "parameters": []},
         {"type": "take_screenshot", "label": "Captura de tela", "parameters": []},
+        {"type": "launch_steam_game", "label": "Abrir jogo Steam", "parameters": ["game_id"]},
     ]}
 
 
