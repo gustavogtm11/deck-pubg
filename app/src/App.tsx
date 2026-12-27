@@ -15,7 +15,7 @@ type Page = { id: string; name: string; columns: number; rows: number; buttons: 
 type Profile = { id: string; name: string; description: string; pages: Page[] };
 type Deck = { revision: number; active_profile_id: string; theme: string; profiles: Profile[] };
 type RunningProcess = { name: string; path?: string; is_game: boolean };
-type Metrics = { host: string; cpu: { usage_percent: number; temperature_c?: number }; memory: { total_bytes: number; used_bytes: number; usage_percent: number }; gpu: { available: boolean; name?: string; usage_percent?: number; temperature_c?: number; memory_used_mb?: number; memory_total_mb?: number }; temperatures: { available: boolean; gpu_c?: number }; gaming?: { process_name?: string; fps?: number; frametime_ms?: number; available?: boolean; reason?: string } };
+type Metrics = { host: string; cpu: { usage_percent: number; temperature_c?: number }; memory: { total_bytes: number; used_bytes: number; usage_percent: number }; gpu: { available: boolean; name?: string; usage_percent?: number; temperature_c?: number; memory_used_mb?: number; memory_total_mb?: number }; temperatures: { available: boolean; gpu_c?: number }; gaming?: { process_name?: string; fps?: number; frametime_ms?: number; available?: boolean; reason?: string }; sensors?: Array<{name:string;hardware:string;value:number;raw:string;sensor_type:string}>; disk?: {total_bytes:number;free_bytes:number;usage_percent:number}; network?: {download_bytes_sec:number;upload_bytes_sec:number} };
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeKey>((localStorage.getItem('deck-theme') as ThemeKey) || 'pubg');
@@ -26,7 +26,7 @@ export default function App() {
   const [deck, setDeck] = useState<Deck | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [games, setGames] = useState<RunningProcess[]>([]);
-  const metricOptions = ['cpu','gpu','ram','gpu_temp','cpu_temp','gpu_memory','fps','frametime'];
+  const metricOptions = ['cpu','gpu','ram','gpu_temp','cpu_temp','gpu_memory','fps','frametime','disk','download','upload','cpu_clock','gpu_clock','fan'];
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('deck-metrics') || '[\"cpu\",\"gpu\",\"ram\",\"gpu_temp\",\"fps\"]'); } catch { return ['cpu','gpu','ram','gpu_temp','fps']; } });
   const [profileId, setProfileId] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
@@ -212,7 +212,7 @@ export default function App() {
         <div className="panel-heading"><span>PERSONALIZAR PAINEL</span><Settings2 size={18}/></div>
         <p>Escolha quais indicadores quer acompanhar no tablet. Sua seleção fica salva neste dispositivo.</p>
         <div className="metric-picker">{metricOptions.map(key => {
-          const labels: Record<string,string> = {cpu:'Uso da CPU',gpu:'Uso da GPU',ram:'Memória RAM',gpu_temp:'Temperatura GPU',cpu_temp:'Temperatura CPU',gpu_memory:'VRAM',fps:'FPS do jogo',frametime:'Tempo de quadro'};
+          const labels: Record<string,string> = {cpu:'Uso da CPU',gpu:'Uso da GPU',ram:'Memória RAM',gpu_temp:'Temperatura GPU',cpu_temp:'Temperatura CPU',gpu_memory:'VRAM',fps:'FPS do jogo',frametime:'Tempo de quadro',disk:'Disco do sistema',download:'Download da rede',upload:'Upload da rede',cpu_clock:'Clock da CPU',gpu_clock:'Clock da GPU',fan:'Ventoinha'};
           const active = selectedMetrics.includes(key);
           return <button key={key} className={active ? 'metric-chip active' : 'metric-chip'} onClick={() => setSelectedMetrics(old => {
             const next = active ? old.filter(x => x !== key) : [...old, key];
@@ -224,15 +224,25 @@ export default function App() {
       <div className="metric-grid">
         {selectedMetrics.map(key => {
           const cpu = metrics?.cpu, gpu = metrics?.gpu, mem = metrics?.memory, game = metrics?.gaming;
+          const sensor = (pattern:RegExp) => metrics?.sensors?.find(item => pattern.test((item.name+' '+item.hardware+' '+item.sensor_type).toLowerCase()));
+          const cpuClock = sensor(/cpu.*clock|clock.*cpu|core.*clock/);
+          const gpuClock = sensor(/gpu.*clock|clock.*gpu|graphics.*clock/);
+          const fan = sensor(/fan|ventoinha/);
           const items: Record<string,{label:string,value:string,unit:string,detail:string,percent?:number,icon:React.ReactNode}> = {
             cpu:{label:'CPU',value:cpu ? cpu.usage_percent.toFixed(0) : '--',unit:'%',detail:'Uso do processador',percent:cpu?.usage_percent,icon:<Cpu/>},
             gpu:{label:'GPU',value:gpu?.available ? (gpu.usage_percent?.toFixed(0) || '--') : '--',unit:'%',detail:gpu?.name || 'Telemetria NVIDIA indisponível',percent:gpu?.usage_percent,icon:<Zap/>},
             ram:{label:'RAM',value:mem ? (mem.used_bytes/1024**3).toFixed(1) : '--',unit:'GB',detail:mem ? mem.usage_percent.toFixed(0)+'% em uso' : 'Memória do PC',percent:mem?.usage_percent,icon:<Activity/>},
             gpu_temp:{label:'TEMP. GPU',value:gpu?.available ? (gpu.temperature_c?.toFixed(0) || '--') : '--',unit:'°C',detail:'Temperatura da placa de vídeo',icon:<Gauge/>},
-            cpu_temp:{label:'TEMP. CPU',value:cpu?.temperature_c !== undefined ? cpu.temperature_c.toFixed(0) : '--',unit:'°C',detail:'Requer sensor compatível / LibreHardwareMonitor',icon:<Cpu/>},
+            cpu_temp:{label:'TEMP. CPU',value:cpu?.temperature_c !== undefined ? cpu.temperature_c.toFixed(0) : '--',unit:'°C',detail:'Disponível com LibreHardwareMonitor e sensor compatível',icon:<Cpu/>},
             gpu_memory:{label:'VRAM',value:gpu?.available && gpu.memory_used_mb !== undefined ? (gpu.memory_used_mb/1024).toFixed(1) : '--',unit:'GB',detail:gpu?.available && gpu.memory_total_mb ? 'de '+(gpu.memory_total_mb/1024).toFixed(1)+' GB' : 'Memória de vídeo',icon:<HardDrive/>},
             fps:{label:'FPS',value:game?.available && game.fps !== undefined ? game.fps.toFixed(0) : '--',unit:'FPS',detail:game?.process_name || game?.reason || 'Aguardando telemetria do jogo',icon:<Gamepad2/>},
-            frametime:{label:'FRAME TIME',value:game?.available && game.frametime_ms !== undefined ? game.frametime_ms.toFixed(1) : '--',unit:'ms',detail:game?.process_name || 'Tempo médio por quadro',icon:<Activity/>}
+            frametime:{label:'FRAME TIME',value:game?.available && game.frametime_ms !== undefined ? game.frametime_ms.toFixed(1) : '--',unit:'ms',detail:game?.process_name || 'Tempo médio por quadro',icon:<Activity/>},
+            disk:{label:'DISCO',value:metrics?.disk ? (metrics.disk.free_bytes/1024**3).toFixed(0) : '--',unit:'GB livres',detail:metrics?.disk ? metrics.disk.usage_percent.toFixed(0)+'% ocupado' : 'Disco do Windows',percent:metrics?.disk?.usage_percent,icon:<HardDrive/>},
+            download:{label:'DOWNLOAD',value:metrics?.network ? (metrics.network.download_bytes_sec*8/1000000).toFixed(1) : '--',unit:'Mbps',detail:'Tráfego de rede recebido',icon:<Wifi/>},
+            upload:{label:'UPLOAD',value:metrics?.network ? (metrics.network.upload_bytes_sec*8/1000000).toFixed(1) : '--',unit:'Mbps',detail:'Tráfego de rede enviado',icon:<Wifi/>},
+            cpu_clock:{label:'CLOCK CPU',value:cpuClock ? (cpuClock.value/1000).toFixed(2) : '--',unit:'GHz',detail:cpuClock?.name || 'Sensor de clock requer LibreHardwareMonitor',icon:<Cpu/>},
+            gpu_clock:{label:'CLOCK GPU',value:gpuClock ? gpuClock.value.toFixed(0) : '--',unit:'MHz',detail:gpuClock?.name || 'Sensor de clock requer LibreHardwareMonitor',icon:<Zap/>},
+            fan:{label:'VENTOINHA',value:fan ? fan.value.toFixed(0) : '--',unit:'RPM',detail:fan?.name || 'Sensor requer LibreHardwareMonitor',icon:<Activity/>}
           };
           const item=items[key]; return item ? <Metric key={key} {...item}/> : null;
         })}
