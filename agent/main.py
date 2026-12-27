@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import subprocess
 import time
 from datetime import datetime, timezone
 
@@ -46,6 +47,23 @@ def require_pairing(authorization: str | None):
 
 def get_metrics() -> dict:
     memory = psutil.virtual_memory()
+    gpu = {"available": False, "reason": "nvidia-smi não encontrado ou GPU NVIDIA indisponível"}
+    temperatures = {"available": False, "reason": "Sensor de temperatura ainda não integrado"}
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=1.5, check=True,
+        )
+        values = [part.strip() for part in result.stdout.splitlines()[0].split(",")]
+        gpu = {
+            "available": True, "name": values[0],
+            "usage_percent": float(values[1]), "temperature_c": float(values[2]),
+            "memory_used_mb": float(values[3]), "memory_total_mb": float(values[4]),
+        }
+        temperatures = {"available": True, "gpu_c": float(values[2])}
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        pass
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "host": socket.gethostname(),
@@ -54,8 +72,8 @@ def get_metrics() -> dict:
             "total_bytes": memory.total, "used_bytes": memory.used,
             "available_bytes": memory.available, "usage_percent": memory.percent,
         },
-        "gpu": {"available": False, "reason": "Integração de sensores GPU pendente"},
-        "temperatures": {"available": False, "reason": "Integração de sensores pendente"},
+        "gpu": gpu,
+        "temperatures": temperatures,
     }
 
 
