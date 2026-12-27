@@ -1,14 +1,30 @@
-name: Build Android APK
+name: Build Android APK and test Windows agent
 
 on:
   workflow_dispatch:
   push:
     paths:
       - "app/**"
+      - "agent/**"
       - ".github/workflows/android-apk.yml"
 
 jobs:
-  build:
+  test-agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install agent dependencies
+        run: pip install -r requirements.txt
+      - name: Run deck model and storage tests
+        run: python -m unittest -v test_deck_storage.py
+
+  build-android:
     runs-on: ubuntu-latest
     defaults:
       run:
