@@ -257,13 +257,22 @@ def get_metrics() -> dict:
                      and any(tag in item["hardware"].lower() for tag in ("cpu", "processor", "ryzen", "intel core"))), None)
     if cpu_temp is not None:
         temperatures["cpu_c"] = cpu_temp
-    gaming_process = next((p.info.get("name") for p in psutil.process_iter(["name"])
-                           if p.info.get("name") and p.info["name"].lower() in {
-                               "tslgame.exe", "pubg.exe", "cs2.exe", "valorant-win64-shipping.exe",
-                               "fortniteclient-win64-shipping.exe", "r5apex.exe", "overwatch.exe",
-                               "gta5.exe", "minecraft.exe", "rocketleague.exe", "eldenring.exe",
-                               "dota2.exe", "league of legends.exe"
-                           }), None)
+    gaming_process = None
+    known_games = {
+        "tslgame.exe", "pubg.exe", "cs2.exe", "valorant-win64-shipping.exe",
+        "fortniteclient-win64-shipping.exe", "r5apex.exe", "overwatch.exe",
+        "gta5.exe", "minecraft.exe", "rocketleague.exe", "eldenring.exe",
+        "dota2.exe", "league of legends.exe", "rainbow six.exe",
+    }
+    for proc in psutil.process_iter(["name", "exe"]):
+        try:
+            name = proc.info.get("name")
+            path = (proc.info.get("exe") or "").lower()
+            if name and (name.lower() in known_games or "steamapps\\common" in path or "\\epic games\\" in path):
+                gaming_process = name
+                break
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
     gaming_telemetry.set_target(gaming_process)
     disk = psutil.disk_usage(str(Path.home().anchor or "/"))
     return {
