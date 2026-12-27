@@ -292,7 +292,7 @@ class MainWindow(QMainWindow):
         self.refresh_profiles()
         self.refresh_page()
 
-        # Start the read-only LAN agent alongside the editor. Remote actions remain disabled.
+        # Start the paired LAN agent alongside the editor.
         threading.Thread(target=self.start_agent, daemon=True).start()
 
     @staticmethod
@@ -406,9 +406,11 @@ class MainWindow(QMainWindow):
         button = self.selected_button()
         enabled = button is not None
         for widget in (self.profile_name_edit, self.theme_combo, self.page_name_edit,
-                       self.delete_page_btn, self.delete_profile_btn, self.label_edit, self.action_combo,
-                       self.width_spin, self.height_spin, self.bg_edit, self.fg_edit, self.border_edit,
-                       self.icon_edit, self.image_edit, self.params_edit, self.save_params_btn, self.delete_btn):
+                       self.delete_page_btn, self.delete_profile_btn):
+            widget.setEnabled(True)
+        for widget in (self.label_edit, self.action_combo, self.width_spin, self.height_spin,
+                       self.bg_edit, self.fg_edit, self.border_edit, self.icon_edit, self.image_edit,
+                       self.params_edit, self.save_params_btn, self.delete_btn):
             widget.setEnabled(enabled)
         profile = self.current_profile()
         page = self.current_page()
