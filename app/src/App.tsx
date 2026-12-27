@@ -108,10 +108,22 @@ export default function App() {
       if (!support.supported) throw new Error('Leitor QR indisponível neste dispositivo.');
       const module = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
       if (!module.available) {
-        setNotice('Preparando o leitor de QR Code do Android...');
+        setNotice('Instalando o leitor de QR Code do Android. Aguarde...');
+        let finishInstall: (state: number) => void = () => {};
+        const installFinished = new Promise<number>(resolve => { finishInstall = resolve; });
+        const listener = await BarcodeScanner.addListener('googleBarcodeScannerModuleInstallProgress', event => {
+          setNotice('Preparando leitor de QR Code: ' + Math.round(event.progress) + '%');
+          if ([3,4,5].includes(event.state)) finishInstall(event.state);
+        });
         await BarcodeScanner.installGoogleBarcodeScannerModule();
+        const installState = await Promise.race([
+          installFinished,
+          new Promise<number>(resolve => window.setTimeout(() => resolve(-1), 90000))
+        ]);
+        await listener.remove();
+        if (installState !== 4) throw new Error(installState === -1 ? 'O leitor do Google ainda não terminou de instalar. Conecte o tablet à internet e tente novamente.' : 'Não foi possível instalar o leitor de QR Code do Android.');
       }
-      const result = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] });
+      const result = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode], autoZoom: true });
       const raw = result.barcodes[0]?.rawValue;
       if (!raw) throw new Error('Nenhum QR Code foi lido.');
       const parsed = new URL(raw);
