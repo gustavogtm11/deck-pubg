@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import socket
 import ipaddress
+import io
+import qrcode
 from pathlib import Path
 import subprocess
 import time
@@ -264,6 +266,20 @@ def local_editor():
     if not EDITOR_FILE.exists():
         raise HTTPException(status_code=500, detail="Arquivo do editor local não encontrado.")
     return EDITOR_FILE.read_text(encoding="utf-8")
+
+
+@app.get("/api/editor/pairing-qr.svg")
+def editor_pairing_qr(request: Request):
+    require_local_editor(request)
+    ip = get_lan_ipv4()
+    payload = f"pubgdeck://pair?host={ip}&port=8765&code={pairing.code}"
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=2)
+    qr.add_data(payload)
+    qr.make(fit=True)
+    image = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
+    stream = io.BytesIO()
+    image.save(stream)
+    return Response(content=stream.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/editor/config")
