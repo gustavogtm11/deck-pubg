@@ -257,8 +257,14 @@ def get_metrics() -> dict:
     cpu_temp = next((item["value"] for item in sensors
                      if "temp" in (item["name"] + item["sensor_type"]).lower()
                      and any(tag in item["hardware"].lower() for tag in ("cpu", "processor", "ryzen", "intel core"))), None)
+    gpu_temp = next((item["value"] for item in sensors
+                     if "temp" in (item["name"] + item["sensor_type"]).lower()
+                     and any(tag in item["hardware"].lower() for tag in ("gpu", "graphics", "nvidia", "radeon", "amd"))), None)
     if cpu_temp is not None:
         temperatures["cpu_c"] = cpu_temp
+    if gpu_temp is not None and not gpu.get("available"):
+        temperatures["gpu_c"] = gpu_temp
+        temperatures["available"] = True
     gaming_process = None
     known_games = {
         "tslgame.exe", "pubg.exe", "cs2.exe", "valorant-win64-shipping.exe",
