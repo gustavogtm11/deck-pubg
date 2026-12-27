@@ -40,7 +40,7 @@ O **editor é uma aplicação web local**, aberta em `http://127.0.0.1:8765/edit
 
 ## Iniciar no Windows
 
-1. Instale Python 3.12 e marque **Add Python to PATH**.
+1. O iniciador instala Python 3.15 automaticamente pelo Windows Package Manager, se necessário.
 2. Extraia o pacote `PUBGDeck-Web.zip`.
 3. Execute `Iniciar-PUBGDeck.bat`.
 4. Na primeira execução, o script cria um ambiente Python e instala as dependências.
