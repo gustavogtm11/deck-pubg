@@ -1,14 +1,14 @@
 """Validated data model for user-editable deck layouts.
 
-The Windows editor is the authority for configuration. Android receives a
-published snapshot and renders it without editing capabilities.
+Windows owns and edits the configuration. Android receives a read-only
+snapshot and renders it responsively for phones and tablets.
 """
 from __future__ import annotations
 
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def new_id() -> str:
@@ -45,8 +45,9 @@ class DeckButton(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(default_factory=new_id)
     label: str = Field(default="Novo botão", min_length=1, max_length=48)
-    x: int = Field(default=0, ge=0, le=100)
-    y: int = Field(default=0, ge=0, le=100)
+    # x/y are zero-based grid coordinates, not screen pixels.
+    x: int = Field(default=0, ge=0, le=11)
+    y: int = Field(default=0, ge=0, le=11)
     width: int = Field(default=1, ge=1, le=12)
     height: int = Field(default=1, ge=1, le=12)
     style: ButtonStyle = Field(default_factory=ButtonStyle)
@@ -58,9 +59,20 @@ class DeckPage(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(default_factory=new_id)
     name: str = Field(default="Página 1", min_length=1, max_length=40)
+    # User-configurable in Windows. Android adapts cell sizes and reflows
+    # presentation for the available viewport without exposing edit controls.
     columns: int = Field(default=4, ge=1, le=12)
     rows: int = Field(default=3, ge=1, le=12)
     buttons: list[DeckButton] = Field(default_factory=list, max_length=144)
+
+    @model_validator(mode="after")
+    def buttons_fit_grid(self) -> "DeckPage":
+        for button in self.buttons:
+            if button.x + button.width > self.columns:
+                raise ValueError(f"Botão '{button.label}' ultrapassa as {self.columns} colunas da página")
+            if button.y + button.height > self.rows:
+                raise ValueError(f"Botão '{button.label}' ultrapassa as {self.rows} linhas da página")
+        return self
 
 
 class DeckProfile(BaseModel):
@@ -91,7 +103,7 @@ class DeckConfig(BaseModel):
 
 def starter_config() -> DeckConfig:
     pubg_page = DeckPage(
-        name="Combate",
+        name="Combate", columns=4, rows=3,
         buttons=[
             DeckButton(label="ABRIR PUBG", x=0, y=0, width=2, height=1,
                        style=ButtonStyle(background="#49351E", border="#D9A441", icon="gamepad-2"),
@@ -108,7 +120,7 @@ def starter_config() -> DeckConfig:
                        action=ActionConfig(type="show_desktop")),
         ],
     )
-    general_page = DeckPage(name="Geral", buttons=[
+    general_page = DeckPage(name="Geral", columns=4, rows=3, buttons=[
         DeckButton(label="PAUSAR MÍDIA", style=ButtonStyle(icon="play"),
                    action=ActionConfig(type="media_play_pause")),
         DeckButton(label="PRÓXIMA FAIXA", x=1, style=ButtonStyle(icon="skip-forward"),
