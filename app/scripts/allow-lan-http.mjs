@@ -13,7 +13,7 @@ const permissions = [
 ];
 for (const permission of permissions) {
   if (!manifest.includes(permission)) {
-    const manifestOpen = manifest.match(/<manifest\\b[^>]*>/s);
+    const manifestOpen = manifest.match(/<manifest\b[^>]*>/s);
     if (!manifestOpen || manifestOpen.index === undefined) {
       throw new Error('Não foi possível localizar a abertura da tag <manifest> no AndroidManifest.xml');
     }
