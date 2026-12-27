@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Wifi, Zap, ChevronLeft, ChevronRight, RefreshCw, LockKeyhole } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ComponentType } from 'react';
+import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Wifi, Zap, ChevronLeft, ChevronRight, RefreshCw, LockKeyhole, Volume1, Volume2, Camera, Play, SkipForward, Lock } from 'lucide-react';
 import { themes, type ThemeKey } from './themes';
+
+const buttonIcons: Record<string, ComponentType<{ size?: number }>> = {
+  'gamepad-2': Gamepad2, 'volume-1': Volume1, 'volume-2': Volume2,
+  camera: Camera, activity: Activity, monitor: Monitor, play: Play,
+  'skip-forward': SkipForward, lock: Lock
+};
 
 type Action = { type: string; parameters: Record<string, unknown> };
 type DeckButton = { id: string; label: string; x: number; y: number; width: number; height: number; enabled: boolean; style: { background: string; foreground: string; border: string; border_width: number; radius: number; image?: string | null; font_size: number }; action: Action };
@@ -140,11 +146,12 @@ export default function App() {
         </div>
         {profile && profile.pages.length > 1 && <div className="page-tabs"><button className="icon-button" onClick={() => setPageIndex(i => Math.max(0, i-1))} disabled={pageIndex===0}><ChevronLeft size={16}/></button>{profile.pages.map((p,i)=><button key={p.id} className={i===pageIndex?'page-tab active':'page-tab'} onClick={()=>setPageIndex(i)}>{p.name}</button>)}<button className="icon-button" onClick={() => setPageIndex(i => Math.min(profile.pages.length-1, i+1))} disabled={pageIndex>=profile.pages.length-1}><ChevronRight size={16}/></button></div>}
         <div className="deck-grid" style={{gridTemplateColumns:'repeat(' + page.columns + ', minmax(0, 1fr))',gridTemplateRows:'repeat(' + page.rows + ', minmax(52px, 1fr))', aspectRatio:page.columns + ' / ' + page.rows}}>
-          {page.buttons.map(button => <button key={button.id} disabled={!button.enabled || busy} className="deck-button" onClick={() => doAction(button)} style={{gridColumn:(button.x+1) + ' / span ' + button.width,gridRow:(button.y+1) + ' / span ' + button.height,background:button.style.background,color:button.style.foreground,borderColor:button.style.border,borderWidth:button.style.border_width,borderRadius:button.style.radius,fontSize:'clamp(9px, ' + button.style.font_size + 'px, 20px)'}}>
+          {page.buttons.map(button => { const ButtonIcon = button.style.icon ? buttonIcons[button.style.icon] : undefined; return <button key={button.id} disabled={!button.enabled || busy} className="deck-button" onClick={() => doAction(button)} style={{gridColumn:(button.x+1) + ' / span ' + button.width,gridRow:(button.y+1) + ' / span ' + button.height,background:button.style.background,color:button.style.foreground,borderColor:button.style.border,borderWidth:button.style.border_width,borderRadius:button.style.radius,fontSize:'clamp(9px, ' + button.style.font_size + 'px, 20px)'}}>
             {button.style.image && <img src={button.style.image} alt="" />}
+            {ButtonIcon && <ButtonIcon size={24}/>}
             <span>{button.label}</span>
             <small>{button.action.type.replace(/_/g,' ').toUpperCase()}</small>
-          </button>)}
+          </button>; })}
         </div>
         {notice && <p className="notice" role="status">{notice}</p>}
       </>}
