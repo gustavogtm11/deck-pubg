@@ -116,7 +116,7 @@ export default function App() {
         let finishInstall: (state: number) => void = () => {};
         const installFinished = new Promise<number>(resolve => { finishInstall = resolve; });
         const listener = await BarcodeScanner.addListener('googleBarcodeScannerModuleInstallProgress', event => {
-          setNotice('Preparando leitor de QR Code: ' + Math.round(event.progress) + '%');
+          setNotice('Preparando leitor de QR Code: ' + Math.round(event.progress ?? 0) + '%');
           if ([3,4,5].includes(event.state)) finishInstall(event.state);
         });
         await BarcodeScanner.installGoogleBarcodeScannerModule();
