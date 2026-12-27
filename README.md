@@ -14,15 +14,16 @@ No Windows, o usuário poderá montar telas no estilo Stream Deck: arrastar e so
 - Violet Pulse
 - Clean Light
 
-## Arquitetura planejada
+## Arquitetura
 - Android: React + TypeScript + Capacitor, empacotado como APK instalável diretamente.
-- Windows: aplicativo desktop com editor visual e agente local.
-- Comunicação: Wi-Fi local, pareamento autenticado e sincronização de layouts.
-- Hardware: sensores reais via LibreHardwareMonitor; métricas indisponíveis serão indicadas como indisponíveis.
-- Configurações: armazenadas no PC, com backup local.
-
-## PUBG e atalhos
-O perfil PUBG poderá vir pré-configurado e ser totalmente editável. O aplicativo poderá abrir o jogo e executar atalhos genéricos suportados pelo Windows. Não modificará arquivos do PUBG, não fará injeção no processo do jogo nem tentará contornar o anti-cheat.
+- Windows: aplicativo desktop com editor visual e agente local Python.
+- Comunicação: Wi-Fi local, com pareamento autenticado antes de liberar comandos.
+- Hardware: integração planejada com LibreHardwareMonitor.
+- Configurações: SQLite local no PC, com backup local.
 
 ## Estado atual
-Etapa 1: bootstrap inicial, interface Android de protótipo e pipeline de compilação APK. As funções de edição, sincronização e execução ainda estão em desenvolvimento.
+- **Etapa 1 concluída:** bootstrap, protótipo Android e pipeline para compilar APK debug.
+- **Etapa 2 implementada no código:** modelo validado de perfis/páginas/botões/ações, banco SQLite e endpoints de leitura do layout e catálogo de ações.
+- **Ainda em desenvolvimento:** editor visual Windows, pareamento, sincronização real, execução de ações e sensores GPU/temperatura.
+
+O APK existente é um protótipo visual. Ainda não deve ser tratado como controle remoto funcional.
