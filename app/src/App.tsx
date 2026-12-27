@@ -174,7 +174,7 @@ export default function App() {
   // Persistent authenticated channel: commands reuse one TCP/WebSocket connection.
   useEffect(() => {
     if (!connected || !token || !host.trim()) return;
-    const clean = host.trim().replace(/^https?:\\/\\//, '').replace(/\\/+$/, '');
+    const clean = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
     const wsUrl = 'ws://' + (clean.includes(':') ? clean : clean + ':8765') + '/ws?token=' + encodeURIComponent(token);
     const socket = new WebSocket(wsUrl);
     socketRef.current = socket;
