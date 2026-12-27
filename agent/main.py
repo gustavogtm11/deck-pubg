@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timezone
 
 import psutil
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Body, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -524,6 +524,43 @@ def editor_status(request: Request):
     return {"status": "ok", "pairing_pin": pairing.code, "ip": ip, "port": 8765,
             "pairing_uri": f"pubgdeck://pair?host={ip}&port=8765&code={pairing.code}",
             "revision": deck_storage.load().revision}
+
+
+@app.get("/api/editor/startup")
+def get_startup_setting(request: Request):
+    require_local_editor(request)
+    if os.name != "nt":
+        return {"enabled": False, "supported": False}
+    import winreg
+    key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+            value, _ = winreg.QueryValueEx(key, "PUBGDeck")
+        return {"enabled": bool(value), "supported": True}
+    except FileNotFoundError:
+        return {"enabled": False, "supported": True}
+
+
+@app.post("/api/editor/startup")
+def set_startup_setting(payload: dict = Body(...), request: Request = None):
+    if request is not None:
+        require_local_editor(request)
+    if os.name != "nt":
+        raise HTTPException(status_code=501, detail="Inicialização automática disponível somente no Windows.")
+    import winreg
+    enabled = bool(payload.get("enabled", False))
+    key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+        if enabled:
+            launcher = Path(__file__).resolve().parent.parent / "Iniciar-PUBGDeck.bat"
+            command = 'cmd.exe /c ""' + str(launcher) + '""'
+            winreg.SetValueEx(key, "PUBGDeck", 0, winreg.REG_SZ, command)
+        else:
+            try:
+                winreg.DeleteValue(key, "PUBGDeck")
+            except FileNotFoundError:
+                pass
+    return {"enabled": enabled, "supported": True}
 
 
 # Keep announcing the Windows host so Android can discover it with one tap.
