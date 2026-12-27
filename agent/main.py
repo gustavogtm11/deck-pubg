@@ -189,4 +189,4 @@ def update_editor_config(config: DeckConfig, request: Request):
 @app.get("/api/editor/status")
 def editor_status(request: Request):
     require_local_editor(request)
-    return {"status": "ok", "pairing_pin": pairing.code, "revision": deck_storage.load().revision}
+    return {"status": "ok", "pairing_pin": pairing.code, "ip": socket.gethostbyname(socket.gethostname()), "revision": deck_storage.load().revision}
