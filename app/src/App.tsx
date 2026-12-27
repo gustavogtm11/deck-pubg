@@ -13,7 +13,7 @@ type DeckButton = { id: string; label: string; x: number; y: number; width: numb
 type Page = { id: string; name: string; columns: number; rows: number; buttons: DeckButton[] };
 type Profile = { id: string; name: string; description: string; pages: Page[] };
 type Deck = { revision: number; active_profile_id: string; theme: string; profiles: Profile[] };
-type Metrics = { host: string; cpu: { usage_percent: number }; memory: { total_bytes: number; used_bytes: number; usage_percent: number } };
+type Metrics = { host: string; cpu: { usage_percent: number }; memory: { total_bytes: number; used_bytes: number; usage_percent: number }; gpu: { available: boolean; name?: string; usage_percent?: number; temperature_c?: number; memory_used_mb?: number; memory_total_mb?: number }; temperatures: { available: boolean; gpu_c?: number } };
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeKey>((localStorage.getItem('deck-theme') as ThemeKey) || 'pubg');
@@ -161,9 +161,9 @@ export default function App() {
       <div className="section-title"><span>MONITORAMENTO</span><small>{connected ? 'ATUALIZAÇÃO AUTOMÁTICA' : 'AGUARDANDO CONEXÃO'}</small></div>
       <div className="metric-grid">
         <Metric icon={<Cpu/>} label="CPU" value={metrics ? metrics.cpu.usage_percent.toFixed(0) : '--'} unit="%" detail="Uso do processador" percent={metrics?.cpu.usage_percent}/>
-        <Metric icon={<Zap/>} label="GPU" value="--" unit="%" detail="Sensor ainda não integrado"/>
+        <Metric icon={<Zap/>} label="GPU" value={metrics?.gpu.available ? metrics.gpu.usage_percent?.toFixed(0) || "--" : "--"} unit="%" detail={metrics?.gpu.available ? metrics.gpu.name || "GPU NVIDIA" : "nvidia-smi indisponível"} percent={metrics?.gpu.usage_percent}/>
         <Metric icon={<Activity/>} label="RAM" value={metrics ? (metrics.memory.used_bytes/1024**3).toFixed(1) : '--'} unit="GB" detail={metrics ? metrics.memory.usage_percent.toFixed(0) + '% em uso' : 'Memória do PC'} percent={metrics?.memory.usage_percent}/>
-        <Metric icon={<HardDrive/>} label="TEMPERATURA" value="--" unit="°C" detail="Sensor ainda não integrado"/>
+        <Metric icon={<HardDrive/>} label="TEMP. GPU" value={metrics?.temperatures.available ? metrics.temperatures.gpu_c?.toFixed(0) || "--" : "--"} unit="°C" detail="Temperatura da placa de vídeo"/>
       </div>
       <div className="panel wide"><div className="panel-heading"><span>STATUS DO PC</span><Monitor size={18}/></div><p>{connected ? 'Conectado a ' + metrics?.host + '. O layout é carregado do Windows.' : 'Conecte o celular ao agente Windows na mesma rede Wi-Fi.'}</p></div>
     </section>}
