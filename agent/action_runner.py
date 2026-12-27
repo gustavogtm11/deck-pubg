@@ -1,0 +1,107 @@
+"""Allow-listed Windows actions. Never accepts arbitrary shell commands."""
+from __future__ import annotations
+
+import os
+import subprocess
+import webbrowser
+from pathlib import Path
+from urllib.parse import urlparse
+
+from deck_schema import ActionConfig
+
+
+class ActionError(ValueError):
+    pass
+
+
+def _need_windows():
+    if os.name != "nt":
+        raise ActionError("A execução de ações só está disponível no Windows.")
+
+
+def execute_action(action: ActionConfig) -> dict:
+    kind, params = action.type, action.parameters
+
+    if kind == "none":
+        return {"ok": True, "message": "Botão sem ação."}
+
+    if kind == "open_app":
+        _need_windows()
+        raw = str(params.get("path", "")).strip()
+        if not raw:
+            raise ActionError("Configure o caminho do aplicativo no editor Windows.")
+        path = Path(raw).expanduser()
+        if not path.is_file() or path.suffix.lower() not in {".exe", ".lnk", ".bat", ".cmd"}:
+            raise ActionError("Informe um arquivo executável ou atalho existente.")
+        os.startfile(str(path))
+        return {"ok": True, "message": "Aplicativo iniciado."}
+
+    if kind == "open_url":
+        raw = str(params.get("url", "")).strip()
+        parsed = urlparse(raw)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ActionError("O endereço precisa começar com http:// ou https://.")
+        webbrowser.open(raw)
+        return {"ok": True, "message": "Endereço aberto no PC."}
+
+    if kind == "keyboard_shortcut":
+        _need_windows()
+        allowed = {
+            "CTRL", "ALT", "SHIFT", "WIN", "ENTER", "ESC", "TAB", "SPACE",
+            "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10",
+            "F11", "F12", "UP", "DOWN", "LEFT", "RIGHT", "HOME", "END",
+            "PGUP", "PGDN", "DELETE", "BACKSPACE", "PRTSC", "A", "B", "C",
+            "D", "E", "G", "I", "L", "M", "N", "P", "R", "S", "T", "V", "W", "X", "Z",
+        }
+        keys = params.get("keys", [])
+        if not isinstance(keys, list) or not 1 <= len(keys) <= 4:
+            raise ActionError("Configure de 1 a 4 teclas permitidas.")
+        normalized = [str(key).upper() for key in keys]
+        if any(key not in allowed for key in normalized):
+            raise ActionError("O atalho contém tecla não permitida.")
+        import pyautogui
+        pyautogui.hotkey(*[key.lower() for key in normalized])
+        return {"ok": True, "message": "Atalho enviado."}
+
+    if kind == "system_volume":
+        _need_windows()
+        direction = str(params.get("direction", "up")).lower()
+        step = int(params.get("step", 1))
+        if direction not in {"up", "down", "mute"} or not 1 <= step <= 20:
+            raise ActionError("Configuração de volume inválida.")
+        import ctypes
+        key = {"up": 0xAF, "down": 0xAE, "mute": 0xAD}[direction]
+        for _ in range(1 if direction == "mute" else step):
+            ctypes.windll.user32.keybd_event(key, 0, 0, 0)
+            ctypes.windll.user32.keybd_event(key, 0, 2, 0)
+        return {"ok": True, "message": "Volume ajustado."}
+
+    if kind in {"media_play_pause", "media_next", "media_previous"}:
+        _need_windows()
+        import ctypes
+        key = {"media_play_pause": 0xB3, "media_next": 0xB0, "media_previous": 0xB1}[kind]
+        ctypes.windll.user32.keybd_event(key, 0, 0, 0)
+        ctypes.windll.user32.keybd_event(key, 0, 2, 0)
+        return {"ok": True, "message": "Comando de mídia enviado."}
+
+    if kind == "show_desktop":
+        _need_windows()
+        import pyautogui
+        pyautogui.hotkey("win", "d")
+        return {"ok": True, "message": "Área de trabalho exibida."}
+
+    if kind == "lock_workstation":
+        _need_windows()
+        import ctypes
+        ctypes.windll.user32.LockWorkStation()
+        return {"ok": True, "message": "Estação bloqueada."}
+
+    if kind == "launch_task_manager":
+        _need_windows()
+        subprocess.Popen(["taskmgr.exe"], close_fds=True)
+        return {"ok": True, "message": "Gerenciador de Tarefas aberto."}
+
+    if kind == "navigate_page":
+        return {"ok": True, "message": "Navegação de página controlada pelo aplicativo Android."}
+
+    raise ActionError("Ação desconhecida ou não permitida.")
