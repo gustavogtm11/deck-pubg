@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import ipaddress
 from pathlib import Path
 import subprocess
 import time
@@ -9,7 +10,7 @@ from datetime import datetime, timezone
 
 import psutil
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -45,6 +46,31 @@ def require_pairing(authorization: str | None):
     token = authorization.removeprefix("Bearer ").strip() if authorization else ""
     if not pairing.verify(token):
         raise HTTPException(status_code=401, detail="Dispositivo não pareado. Informe o código exibido no Windows.")
+
+
+def get_lan_ipv4() -> str:
+    """Return the IPv4 address Windows uses to reach the local network."""
+    candidates: list[str] = []
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("192.0.2.1", 80))
+        candidates.append(probe.getsockname()[0])
+        probe.close()
+    except OSError:
+        pass
+    try:
+        for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            candidates.append(item[4][0])
+    except OSError:
+        pass
+    for address in candidates:
+        try:
+            ip = ipaddress.ip_address(address)
+            if ip.version == 4 and ip.is_private and not ip.is_loopback:
+                return address
+        except ValueError:
+            continue
+    return "127.0.0.1"
 
 
 def get_metrics() -> dict:
@@ -101,6 +127,19 @@ def pair_device(request: PairRequest, http_request: Request) -> dict:
     return {"token": token, "host": socket.gethostname()}
 
 
+@app.get("/api/v1/discovery")
+def discovery() -> dict:
+    ip = get_lan_ipv4()
+    return {
+        "service": "PUBG Deck",
+        "host": socket.gethostname(),
+        "ip": ip,
+        "port": 8765,
+        "pairing_code": pairing.code,
+        "pairing_uri": f"pubgdeck://pair?host={ip}&port=8765&code={pairing.code}",
+    }
+
+
 @app.get("/api/v1/metrics")
 def metrics(authorization: str | None = Header(default=None)) -> dict:
     require_pairing(authorization)
@@ -111,6 +150,20 @@ def metrics(authorization: str | None = Header(default=None)) -> dict:
 def published_deck(authorization: str | None = Header(default=None)) -> DeckConfig:
     require_pairing(authorization)
     return deck_storage.load()
+
+
+@app.get("/api/v1/processes")
+def running_processes(authorization: str | None = Header(default=None)) -> dict:
+    require_pairing(authorization)
+    processes = {}
+    for proc in psutil.process_iter(["name", "exe"]):
+        try:
+            name = proc.info.get("name")
+            if name and name.lower().endswith(".exe"):
+                processes[name.lower()] = {"name": name, "path": proc.info.get("exe")}
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    return {"processes": sorted(processes.values(), key=lambda item: item["name"].lower())}
 
 
 @app.get("/api/v1/actions")
@@ -195,4 +248,7 @@ def update_editor_config(config: DeckConfig, request: Request):
 @app.get("/api/editor/status")
 def editor_status(request: Request):
     require_local_editor(request)
-    return {"status": "ok", "pairing_pin": pairing.code, "ip": socket.gethostbyname(socket.gethostname()), "revision": deck_storage.load().revision}
+    ip = get_lan_ipv4()
+    return {"status": "ok", "pairing_pin": pairing.code, "ip": ip, "port": 8765,
+            "pairing_uri": f"pubgdeck://pair?host={ip}&port=8765&code={pairing.code}",
+            "revision": deck_storage.load().revision}
