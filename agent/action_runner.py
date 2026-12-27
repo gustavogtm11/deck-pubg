@@ -130,4 +130,58 @@ def execute_action(action: ActionConfig) -> dict:
     if kind == "navigate_page":
         return {"ok": True, "message": "Navegação de página controlada pelo aplicativo Android."}
 
+    if kind in {"open_windows_settings", "open_sound_settings", "open_display_settings", "open_network_settings", "open_bluetooth_settings"}:
+        _need_windows()
+        targets = {
+            "open_windows_settings": "ms-settings:",
+            "open_sound_settings": "ms-settings:sound",
+            "open_display_settings": "ms-settings:display",
+            "open_network_settings": "ms-settings:network",
+            "open_bluetooth_settings": "ms-settings:bluetooth",
+        }
+        os.startfile(targets[kind])
+        return {"ok": True, "message": "Configurações do Windows abertas."}
+
+    if kind in {"open_explorer", "open_calculator", "open_notepad", "launch_snipping_tool"}:
+        _need_windows()
+        programs = {
+            "open_explorer": ["explorer.exe"],
+            "open_calculator": ["calc.exe"],
+            "open_notepad": ["notepad.exe"],
+            "launch_snipping_tool": ["snippingtool.exe"],
+        }
+        subprocess.Popen(programs[kind], close_fds=True)
+        return {"ok": True, "message": "Aplicativo aberto."}
+
+    if kind in {"open_downloads", "open_documents"}:
+        _need_windows()
+        folder = Path.home() / ("Downloads" if kind == "open_downloads" else "Documents")
+        folder.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(folder))
+        return {"ok": True, "message": "Pasta aberta."}
+
+    if kind in {"minimize_all", "task_view", "switch_window", "browser_new_tab", "browser_close_tab", "browser_refresh"}:
+        _need_windows()
+        import pyautogui
+        shortcuts = {
+            "minimize_all": ("win", "m"),
+            "task_view": ("win", "tab"),
+            "switch_window": ("alt", "tab"),
+            "browser_new_tab": ("ctrl", "t"),
+            "browser_close_tab": ("ctrl", "w"),
+            "browser_refresh": ("f5",),
+        }
+        pyautogui.hotkey(*shortcuts[kind])
+        return {"ok": True, "message": "Atalho enviado ao Windows."}
+
+    if kind == "take_screenshot":
+        _need_windows()
+        from datetime import datetime
+        import pyautogui
+        folder = Path.home() / "Pictures" / "PUBGDeck"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / ("Captura-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".png")
+        pyautogui.screenshot().save(target)
+        return {"ok": True, "message": "Captura salva em " + str(target)}
+
     raise ActionError("Ação desconhecida ou não permitida.")
