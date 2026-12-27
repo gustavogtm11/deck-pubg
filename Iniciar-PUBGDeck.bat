@@ -60,13 +60,21 @@ if errorlevel 1 (
   exit /b 1
 )
 
-REM Allow tablet connections on trusted private Wi-Fi networks.
+REM Permit tablet access on any Windows network profile, but only from the local subnet.
+REM This also covers Wi-Fi networks that Windows classified as Public.
 net session >nul 2>&1
 if errorlevel 1 (
-  echo [PUBG Deck] Solicitando permissao para liberar a conexao na rede privada...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall add rule name=PUBG-Deck-Agent dir=in action=allow protocol=TCP localport=8765 profile=private' -Verb RunAs -Wait"
+  echo [PUBG Deck] O Windows precisa autorizar a conexao do tablet.
+  echo [PUBG Deck] Aceite a janela do UAC que vai aparecer.
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall delete rule name=PUBG-Deck-Agent' -Verb RunAs -Wait -ErrorAction SilentlyContinue; $p = Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall add rule name=PUBG-Deck-Agent dir=in action=allow protocol=TCP localport=8765 profile=any remoteip=localsubnet' -Verb RunAs -Wait -PassThru; if ($p.ExitCode -ne 0) { exit $p.ExitCode } } catch { Write-Host 'A regra do Firewall nao foi criada. Execute o launcher como Administrador.'; exit 1 }"
+  if errorlevel 1 (
+    echo ATENCAO: nao foi possivel liberar a porta 8765. Feche e execute este arquivo como Administrador.
+    pause
+  )
 ) else (
-  netsh advfirewall firewall add rule name="PUBG-Deck-Agent" dir=in action=allow protocol=TCP localport=8765 profile=private >nul 2>&1
+  netsh advfirewall firewall delete rule name="PUBG-Deck-Agent" >nul 2>&1
+  netsh advfirewall firewall add rule name="PUBG-Deck-Agent" dir=in action=allow protocol=TCP localport=8765 profile=any remoteip=localsubnet
+  if errorlevel 1 echo ATENCAO: falha ao criar regra do Firewall.
 )
 
 echo [PUBG Deck] Iniciando servidor local...
