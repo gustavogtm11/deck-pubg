@@ -9,7 +9,7 @@ const buttonIcons: Record<string, ComponentType<{ size?: number }>> = {
 };
 
 type Action = { type: string; parameters: Record<string, unknown> };
-type DeckButton = { id: string; label: string; x: number; y: number; width: number; height: number; enabled: boolean; style: { background: string; foreground: string; border: string; border_width: number; radius: number; image?: string | null; font_size: number }; action: Action };
+type DeckButton = { id: string; label: string; x: number; y: number; width: number; height: number; enabled: boolean; style: { background: string; foreground: string; border: string; border_width: number; radius: number; icon?: string | null; image?: string | null; font_size: number }; action: Action };
 type Page = { id: string; name: string; columns: number; rows: number; buttons: DeckButton[] };
 type Profile = { id: string; name: string; description: string; pages: Page[] };
 type Deck = { revision: number; active_profile_id: string; theme: string; profiles: Profile[] };
