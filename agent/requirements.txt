@@ -3,3 +3,4 @@ uvicorn[standard]>=0.34,<1
 psutil>=6.1,<8
 pyautogui>=0.9.54,<1
 pycaw>=20240210
+qrcode>=8.2,<9
