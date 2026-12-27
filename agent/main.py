@@ -5,6 +5,7 @@ import socket
 import ipaddress
 import io
 import qrcode
+import qrcode.image.svg
 from pathlib import Path
 import subprocess
 import time
