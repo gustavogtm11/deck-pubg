@@ -102,7 +102,7 @@ export default function App() {
       const nextHost = parsed.searchParams.get('host') || '';
       const nextCode = parsed.searchParams.get('code') || '';
       const nextPort = parsed.searchParams.get('port') || '8765';
-      if (!nextHost || !/^\\d{6}$/.test(nextCode)) throw new Error('QR Code do PUBG Deck inválido.');
+      if (!nextHost || !/^\d{6}$/.test(nextCode)) throw new Error('QR Code do PUBG Deck inválido.');
       setHost(nextHost + (nextPort !== '8765' ? ':' + nextPort : ''));
       setCode(nextCode);
       setNotice('QR Code lido. Toque em PAREAR E SINCRONIZAR.');
