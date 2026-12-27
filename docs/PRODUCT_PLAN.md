@@ -36,25 +36,37 @@
 - Backup e restauração das configurações.
 - O editor é o único local de configuração. O APK não será usado para editar o deck.
 
-## Temas Android
-O Android oferece temas visuais selecionáveis no editor Windows, que define qual tema será publicado:
+## Temas
+O editor Windows define o tema publicado para Android:
 - PUBG Tactical: grafite, areia, amarelo e laranja.
 - Cyber Neon: ciano e azul elétrico.
 - Toxic Green: verde terminal.
 - Violet Pulse: roxo e magenta.
 - Clean Light: tema claro de alto contraste.
 
-## Segurança e limites
-- Pareamento autenticado na rede local; não expor o agente diretamente à internet.
-- Ações destrutivas, como encerrar processos, exigirão confirmação.
-- Atalhos de teclado e comandos serão executados pelo agente Windows, não pelo APK diretamente.
-- Não modificar arquivos do PUBG, injetar código no processo do jogo ou contornar anti-cheat.
-- Ações específicas do jogo só serão implementadas quando houver interface legítima e segura.
-- Métricas dependem dos sensores e drivers disponíveis; valores ausentes serão indicados como indisponíveis.
+## Estado implementado
 
-## Etapas de implementação
-1. **Bootstrap**: repositório, protótipo Android, temas iniciais e pipeline de APK.
-2. **Modelo de deck**: esquema de páginas, botões, ações, perfis e persistência local no Windows.
+### Etapa 1: bootstrap
+- Repositório, protótipo visual Android e pipeline GitHub Actions para compilar um APK debug.
+- O APK gerado até aqui é apenas protótipo, ainda não é o controle funcional.
+
+### Etapa 2: modelo de deck e persistência
+- Modelos Pydantic para configuração, perfis, páginas, botões, estilos e ações com validação.
+- Banco SQLite local em `%LOCALAPPDATA%\PUBGDeck\deck.sqlite3`.
+- Criação inicial de perfis PUBG e Geral com botões de exemplo.
+- Revisão incrementada a cada gravação.
+- API de leitura do layout publicado (`GET /api/v1/deck`) e catálogo de ações (`GET /api/v1/actions`).
+- Testes unitários adicionados para persistência e validação. Ainda precisam ser executados em CI/ambiente Windows.
+
+## Segurança e limites
+- Pareamento autenticado na rede local será obrigatório antes de comandos remotos.
+- Ações destrutivas, como encerrar processos, exigirão confirmação.
+- Atalhos e comandos serão executados pelo agente Windows, não pelo APK diretamente.
+- Não modificar arquivos do PUBG, injetar código no processo do jogo ou contornar anti-cheat.
+- Métricas dependem dos sensores e drivers disponíveis; valores ausentes serão indicados como indisponíveis.
+- O agente atual não possui autenticação nem endpoints de execução. Não o exponha à internet.
+
+## Etapas restantes
 3. **Editor Windows**: interface de configuração com drag-and-drop e catálogo de ações.
 4. **Sincronização**: pareamento, publicação do layout e atualização em tempo real para Android.
 5. **Execução**: ações Windows, atalhos, áudio, abertura de programas e telemetria.
