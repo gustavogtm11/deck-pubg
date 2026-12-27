@@ -3,38 +3,39 @@ import path from 'node:path';
 
 const manifestPath = path.resolve('android/app/src/main/AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
+
+const manifestStart = manifest.indexOf('<manifest');
+if (manifestStart < 0) throw new Error('Tag <manifest> não encontrada no AndroidManifest.xml.');
+const manifestEnd = manifest.indexOf('>', manifestStart);
+if (manifestEnd < 0) throw new Error('Tag <manifest> incompleta no AndroidManifest.xml.');
+
+const permissions = [
+  'android.permission.INTERNET',
+  'android.permission.ACCESS_WIFI_STATE',
+  'android.permission.CHANGE_WIFI_MULTICAST_STATE'
+];
+let insertion = '';
+for (const permission of permissions) {
+  const tag = '<uses-permission android:name="' + permission + '" />';
+  if (!manifest.includes('android:name="' + permission + '"')) insertion += '\n    ' + tag;
+}
+if (insertion) manifest = manifest.slice(0, manifestEnd + 1) + insertion + manifest.slice(manifestEnd + 1);
+
 if (!manifest.includes('usesCleartextTraffic')) {
   manifest = manifest.replace('<application', '<application android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml/network_security_config"');
-}
-const permissions = [
-  '<uses-permission android:name="android.permission.INTERNET" />',
-  '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />',
-  '<uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />'
-];
-for (const permission of permissions) {
-  if (!manifest.includes(permission)) {
-    const manifestOpen = manifest.match(/<manifest\\b[^>]*>/s);
-    if (!manifestOpen || manifestOpen.index === undefined) {
-      throw new Error('Não foi possível localizar a abertura da tag <manifest> no AndroidManifest.xml');
-    }
-    const end = manifestOpen.index + manifestOpen[0].length;
-    manifest = manifest.slice(0, end) + '\\n    ' + permission + manifest.slice(end);
-  }
 }
 fs.writeFileSync(manifestPath, manifest);
 
 const xmlDir = path.resolve('android/app/src/main/res/xml');
 fs.mkdirSync(xmlDir, { recursive: true });
 fs.writeFileSync(path.join(xmlDir, 'network_security_config.xml'),
-  '<?xml version="1.0" encoding="utf-8"?>\\n' +
-  '<network-security-config>\\n' +
-  '  <base-config cleartextTrafficPermitted="true">\\n' +
-  '    <trust-anchors><certificates src="system" /></trust-anchors>\\n' +
-  '  </base-config>\\n' +
-  '</network-security-config>\\n');
+  '<?xml version="1.0" encoding="utf-8"?>\n' +
+  '<network-security-config>\n' +
+  '  <base-config cleartextTrafficPermitted="true">\n' +
+  '    <trust-anchors><certificates src="system" /></trust-anchors>\n' +
+  '  </base-config>\n' +
+  '</network-security-config>\n');
 
-// Capacitor templates may place MainActivity in a package path different from appId,
-// and may generate either Java or Kotlin. Register the plugin in the actual activity.
 const javaRoot = path.resolve('android/app/src/main/java');
 function findFile(dir, names) {
   if (!fs.existsSync(dir)) return null;
@@ -47,13 +48,15 @@ function findFile(dir, names) {
   }
   return null;
 }
+
 let activityPath = findFile(javaRoot, ['MainActivity.java', 'MainActivity.kt']);
 let packageName = 'com.gustavogtm11.pubgdeck';
 if (activityPath) {
   const activitySource = fs.readFileSync(activityPath, 'utf8');
-  const packageMatch = activitySource.match(/^\\s*package\\s+([\\w.]+)/m);
-  if (packageMatch) packageName = packageMatch[1];
+  const packageLine = activitySource.split(/\r?\n/).find(line => line.trim().startsWith('package '));
+  if (packageLine) packageName = packageLine.trim().slice(8).replace(/;$/, '').trim();
 }
+
 const javaDir = path.join(javaRoot, ...packageName.split('.'));
 fs.mkdirSync(javaDir, { recursive: true });
 const pluginSource = [
@@ -99,7 +102,7 @@ const pluginSource = [
   '        }).start();',
   '    }',
   '}'
-].join(String.fromCharCode(10));
+].join('\n');
 fs.writeFileSync(path.join(javaDir, 'LanDiscoveryPlugin.java'), pluginSource);
 
 if (!activityPath) {
@@ -117,26 +120,24 @@ if (!activityPath) {
     '        super.onCreate(savedInstanceState);',
     '    }',
     '}'
-  ].join(String.fromCharCode(10)));
+  ].join('\n'));
 } else {
   let activity = fs.readFileSync(activityPath, 'utf8');
   if (activityPath.endsWith('.kt')) {
     if (!activity.includes('LanDiscoveryPlugin::class.java')) {
-      const packageLine = activity.match(/^package [^\\n]+\\n/m);
-      if (packageLine && !activity.includes('import ' + packageName + '.LanDiscoveryPlugin')) {
-        activity = activity.replace(packageLine[0], packageLine[0] + '\\nimport ' + packageName + '.LanDiscoveryPlugin\\n');
+      if (!activity.includes('import ' + packageName + '.LanDiscoveryPlugin')) {
+        const lines = activity.split(/\r?\n/);
+        const packageIndex = lines.findIndex(line => line.trim().startsWith('package '));
+        if (packageIndex >= 0) lines.splice(packageIndex + 1, 0, '', 'import ' + packageName + '.LanDiscoveryPlugin');
+        activity = lines.join('\n');
       }
-      activity = activity.replace(/super\\.onCreate\\(savedInstanceState\\)/,
-        'registerPlugin(LanDiscoveryPlugin::class.java)\\n        super.onCreate(savedInstanceState)');
+      activity = activity.replace('super.onCreate(savedInstanceState)', 'registerPlugin(LanDiscoveryPlugin::class.java)\n        super.onCreate(savedInstanceState)');
     }
-  } else {
-    if (!activity.includes('LanDiscoveryPlugin.class')) {
-      if (!activity.includes('import ' + packageName + '.LanDiscoveryPlugin') && !activity.includes('import LanDiscoveryPlugin;')) {
-        activity = activity.replace(/(package [^;]+;)/, '$1\\n\\nimport ' + packageName + '.LanDiscoveryPlugin;');
-      }
-      activity = activity.replace('super.onCreate(savedInstanceState);',
-        'registerPlugin(LanDiscoveryPlugin.class);\\n        super.onCreate(savedInstanceState);');
+  } else if (!activity.includes('LanDiscoveryPlugin.class')) {
+    if (!activity.includes('import ' + packageName + '.LanDiscoveryPlugin')) {
+      activity = activity.replace(/(package [^;]+;)/, '$1\n\nimport ' + packageName + '.LanDiscoveryPlugin;');
     }
+    activity = activity.replace('super.onCreate(savedInstanceState);', 'registerPlugin(LanDiscoveryPlugin.class);\n        super.onCreate(savedInstanceState);');
   }
   fs.writeFileSync(activityPath, activity);
 }
