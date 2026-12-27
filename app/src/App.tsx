@@ -80,7 +80,7 @@ export default function App() {
   }, [request, token, profileId]);
 
   const connect = async (targetHost = host, targetCode = code) => {
-    const cleanHost = targetHost.trim().replace(/^https?:\\/\\//, '').replace(/\\/+$/, '');
+    const cleanHost = targetHost.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
     const targetBaseUrl = cleanHost ? 'http://' + (cleanHost.includes(':') ? cleanHost : cleanHost + ':8765') : '';
     setBusy(true); setNotice('Verificando o PC e realizando o pareamento...');
     try {
