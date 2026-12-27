@@ -49,9 +49,13 @@ export default function App() {
     let response: Response;
     try {
       const headers = new Headers(init.headers || {});
-      if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+      const method = (init.method || (init.body ? 'POST' : 'GET')).toUpperCase();
+      const hasBody = init.body !== undefined && init.body !== null;
+      if (hasBody && method !== 'GET' && method !== 'HEAD' && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
       if (bearer) headers.set('Authorization', 'Bearer ' + bearer);
-      response = await fetch(targetBaseUrl + path, { ...init, headers });
+      response = await fetch(targetBaseUrl + path, { ...init, method, headers });
     } catch (error) {
       if (error instanceof TypeError) throw new Error('Não foi possível alcançar o PC em ' + targetBaseUrl + '. Confirme se o PUBG Deck está aberto no Windows, se a rede Wi-Fi é a mesma e se o Firewall permitiu a porta 8765.');
       throw error;
