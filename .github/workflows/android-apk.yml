@@ -10,6 +10,7 @@ on:
     paths:
       - "app/**"
       - "agent/**"
+      - "installer/**"
       - ".github/workflows/android-apk.yml"
 
 jobs:
@@ -49,6 +50,17 @@ jobs:
         with:
           name: pubg-deck-windows
           path: agent/dist/PUBGDeck.exe
+          if-no-files-found: error
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress --yes
+      - name: Build Windows installer
+        shell: pwsh
+        run: '& "$env:ProgramFiles(x86)\\Inno Setup 6\\ISCC.exe" installer/PUBGDeck.iss'
+        working-directory: .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pubg-deck-windows-installer
+          path: installer/PUBGDeck-Setup.exe
           if-no-files-found: error
 
   build-android:
