@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import sys
 import threading
 from pathlib import Path
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from deck_schema import ActionConfig, DeckButton, DeckConfig, DeckPage, ButtonStyle, new_id
 from storage import DeckStorage
+from security import PairingManager
 
 
 ACTIONS = [
@@ -160,6 +162,7 @@ class MainWindow(QMainWindow):
         self.resize(1180, 760)
         self.storage = DeckStorage()
         self.config = self.storage.load()
+        self.pairing = PairingManager()
         self.selected_button_id: str | None = None
 
         root = QWidget()
@@ -175,6 +178,9 @@ class MainWindow(QMainWindow):
         self.status.setStyleSheet("color:#D9A441;font-weight:700")
         header.addWidget(self.status)
         outer.addLayout(header)
+        self.pairing_label = QLabel(f"PIN ANDROID: {self.pairing.code}  •  IP: {self.local_ip()}:8765")
+        self.pairing_label.setStyleSheet("color:#8FB7A5;font-weight:700;padding:6px")
+        outer.addWidget(self.pairing_label)
 
         selectors = QHBoxLayout()
         self.profile_combo = QComboBox()
@@ -262,6 +268,17 @@ class MainWindow(QMainWindow):
 
         # Start the read-only LAN agent alongside the editor. Remote actions remain disabled.
         threading.Thread(target=self.start_agent, daemon=True).start()
+
+    @staticmethod
+    def local_ip():
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.connect(("8.8.8.8", 80))
+            address = sock.getsockname()[0]
+            sock.close()
+            return address
+        except OSError:
+            return "IP local indisponível"
 
     @staticmethod
     def spin(minimum, maximum):
