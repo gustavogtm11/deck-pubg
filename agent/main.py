@@ -542,24 +542,51 @@ def get_startup_setting(request: Request):
 
 
 @app.post("/api/editor/startup")
-def set_startup_setting(payload: dict = Body(...), request: Request = None):
-    if request is not None:
-        require_local_editor(request)
+def set_startup_setting(request: Request, payload: dict = Body(...)):
+    require_local_editor(request)
     if os.name != "nt":
         raise HTTPException(status_code=501, detail="Inicialização automática disponível somente no Windows.")
     import winreg
     enabled = bool(payload.get("enabled", False))
     key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
-        if enabled:
-            launcher = Path(__file__).resolve().parent.parent / "Iniciar-PUBGDeck.bat"
-            command = 'cmd.exe /c ""' + str(launcher) + '""'
+    app_data = Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
+    startup_script = app_data / "PUBGDeck" / "StartPUBGDeck.vbs"
+    if enabled:
+        root = Path(__file__).resolve().parent.parent
+        python_exe = root / "agent" / ".venv" / "Scripts" / "python.exe"
+        if not python_exe.exists():
+            raise HTTPException(status_code=409, detail="Execute o inicializador do PUBG Deck pelo menos uma vez antes de ativar a inicialização automática.")
+        edge_candidates = [
+            Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft/Edge/Application/msedge.exe",
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Microsoft/Edge/Application/msedge.exe",
+        ]
+        edge_exe = next((candidate for candidate in edge_candidates if candidate.exists()), None)
+        agent_dir = root / "agent"
+        def vbs_quote(value: str) -> str:
+            return '"' + value.replace('"', '""') + '"'
+        lines = [
+            'Set shell = CreateObject("WScript.Shell")',
+            'shell.CurrentDirectory = ' + vbs_quote(str(agent_dir)),
+            'shell.Run ' + vbs_quote(str(python_exe)) + ' & " -m uvicorn main:app --host 0.0.0.0 --port 8765", 0, False',
+            'WScript.Sleep 2500',
+            ('shell.Run ' + vbs_quote(str(edge_exe)) + ' & " --app=http://127.0.0.1:8765/editor", 1, False'
+             if edge_exe else 'shell.Run "explorer.exe http://127.0.0.1:8765/editor", 1, False'),
+        ]
+        startup_script.parent.mkdir(parents=True, exist_ok=True)
+        startup_script.write_text("\r\n".join(lines), encoding="utf-8")
+        command = 'wscript.exe "' + str(startup_script) + '"'
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
             winreg.SetValueEx(key, "PUBGDeck", 0, winreg.REG_SZ, command)
-        else:
+    else:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
             try:
                 winreg.DeleteValue(key, "PUBGDeck")
             except FileNotFoundError:
                 pass
+        try:
+            startup_script.unlink(missing_ok=True)
+        except OSError:
+            pass
     return {"enabled": enabled, "supported": True}
 
 
