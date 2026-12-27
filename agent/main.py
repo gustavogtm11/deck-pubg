@@ -162,8 +162,14 @@ EDITOR_FILE = Path(__file__).parent / "editor.html"
 
 def require_local_editor(request: Request):
     client = request.client.host if request.client else ""
-    if client not in {"127.0.0.1", "::1", "localhost"}:
+    origin = request.headers.get("origin", "")
+    host = request.headers.get("host", "")
+    allowed_origins = {"http://127.0.0.1:8765", "http://localhost:8765"}
+    allowed_hosts = {"127.0.0.1:8765", "localhost:8765"}
+    if client not in {"127.0.0.1", "::1", "localhost"} or host not in allowed_hosts:
         raise HTTPException(status_code=403, detail="O editor só pode ser administrado neste computador.")
+    if origin and origin not in allowed_origins:
+        raise HTTPException(status_code=403, detail="Origem não autorizada para editar a configuração local.")
 
 
 @app.get("/", response_class=HTMLResponse)
