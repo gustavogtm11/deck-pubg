@@ -35,6 +35,11 @@ class ActionSafetyTests(unittest.TestCase):
         with self.assertRaises(ActionError):
             execute_action(action)
 
+    def test_per_app_volume_is_windows_only(self):
+        action = ActionConfig(type="app_volume", parameters={"process": "chrome.exe", "level": 30})
+        with self.assertRaises(ActionError):
+            execute_action(action)
+
     def test_open_app_requires_a_real_path(self):
         action = ActionConfig(type="open_app", parameters={"path": ""})
         with self.assertRaises(ActionError):
