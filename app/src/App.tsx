@@ -42,22 +42,28 @@ export default function App() {
     return clean ? 'http://' + (clean.includes(':') ? clean : clean + ':8765') : '';
   }, [host]);
 
-  const request = useCallback(async (path: string, init: RequestInit = {}, bearer = token) => {
-    if (!baseUrl) throw new Error('Informe o IP do computador na rede Wi-Fi.');
-    const response = await fetch(baseUrl + path, {
+  const request = useCallback(async (path: string, init: RequestInit = {}, bearer = token, targetBaseUrl = baseUrl) => {
+    if (!targetBaseUrl) throw new Error('Informe o IP do computador na rede Wi-Fi.');
+    let response: Response;
+    try {
+      response = await fetch(targetBaseUrl + path, {
       ...init,
       headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}), ...init.headers }
-    });
+      });
+    } catch (error) {
+      if (error instanceof TypeError) throw new Error('Não foi possível alcançar o PC em ' + targetBaseUrl + '. Confirme se o PUBG Deck está aberto no Windows, se a rede Wi-Fi é a mesma e se o Firewall permitiu a porta 8765.');
+      throw error;
+    }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.detail || 'Erro HTTP ' + response.status);
     return payload;
   }, [baseUrl, token]);
 
-  const refresh = useCallback(async (bearer = token) => {
+  const refresh = useCallback(async (bearer = token, targetBaseUrl = baseUrl) => {
     const values = await Promise.all([
-      request('/api/v1/deck', {}, bearer),
-      request('/api/v1/metrics', {}, bearer),
-      request('/api/v1/processes', {}, bearer)
+      request('/api/v1/deck', {}, bearer, targetBaseUrl),
+      request('/api/v1/metrics', {}, bearer, targetBaseUrl),
+      request('/api/v1/processes', {}, bearer, targetBaseUrl)
     ]);
     const nextDeck = values[0] as Deck;
     setDeck(nextDeck);
@@ -73,14 +79,19 @@ export default function App() {
     setNotice('');
   }, [request, token, profileId]);
 
-  const connect = async () => {
-    setBusy(true); setNotice('');
+  const connect = async (targetHost = host, targetCode = code) => {
+    const cleanHost = targetHost.trim().replace(/^https?:\\/\\//, '').replace(/\\/+$/, '');
+    const targetBaseUrl = cleanHost ? 'http://' + (cleanHost.includes(':') ? cleanHost : cleanHost + ':8765') : '';
+    setBusy(true); setNotice('Verificando o PC e realizando o pareamento...');
     try {
-      const response = await request('/api/v1/pair', { method: 'POST', body: JSON.stringify({ code }) }, '');
+      await request('/health', {}, '', targetBaseUrl);
+      const response = await request('/api/v1/pair', { method: 'POST', body: JSON.stringify({ code: targetCode }) }, '', targetBaseUrl);
       setToken(response.token);
       localStorage.setItem('deck-token', response.token);
-      localStorage.setItem('deck-host', host.trim());
-      await refresh(response.token);
+      setHost(cleanHost);
+      setCode(targetCode);
+      localStorage.setItem('deck-host', cleanHost);
+      await refresh(response.token, targetBaseUrl);
       setTab('deck');
     } catch (error) {
       setConnected(false);
@@ -108,7 +119,7 @@ export default function App() {
       if (!nextHost || !/^\d{6}$/.test(nextCode)) throw new Error('QR Code do PUBG Deck inválido.');
       setHost(nextHost + (nextPort !== '8765' ? ':' + nextPort : ''));
       setCode(nextCode);
-      setNotice('QR Code lido. Toque em PAREAR E SINCRONIZAR.');
+      await connect(nextHost + (nextPort !== '8765' ? ':' + nextPort : ''), nextCode);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Não foi possível ler o QR Code.');
     } finally { setBusy(false); }
