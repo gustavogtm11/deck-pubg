@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);let config=null,selected=null;const uid=
 function profile(){return config.profiles.find(p=>p.id===config.active_profile_id)||config.profiles[0]}function page(){return profile()?.pages.find(p=>p.id===$('page').value)||profile()?.pages[0]}function button(){return page()?.buttons.find(b=>b.id===selected)}
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
 async function request(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});if(!r.ok)throw Error(await r.text());return r.status===204?null:r.json()}
-async function load(){config=await request('/api/editor/config');renderAll();$('status').textContent='● LOCAL • CONFIGURAÇÃO NO PC'}
+async function load(){config=await request('/api/editor/config');let info=await request('/api/editor/status');renderAll();$('status').textContent='● LOCAL • IP '+info.ip+' • PIN ANDROID '+info.pairing_pin}
 function renderAll(){$('theme').value=config.theme;renderProfiles();renderPages();renderGrid();fillPage();fillButton()}
 function renderProfiles(){let s=$('profile');s.innerHTML='';config.profiles.forEach(v=>s.add(new Option(v.name,v.id)));s.value=config.active_profile_id}
 function renderPages(){let s=$('page');s.innerHTML='';profile().pages.forEach(v=>s.add(new Option(v.name,v.id)));if(!profile().pages.some(v=>v.id===s.value))s.value=profile().pages[0]?.id||''}
