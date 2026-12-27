@@ -36,6 +36,14 @@ def execute_action(action: ActionConfig) -> dict:
         os.startfile(str(path))
         return {"ok": True, "message": "Aplicativo iniciado."}
 
+    if kind == "launch_steam_game":
+        _need_windows()
+        game_id = str(params.get("game_id", "")).strip()
+        if not game_id.isdigit() or not 1 <= len(game_id) <= 10:
+            raise ActionError("Identificador Steam inválido.")
+        os.startfile("steam://run/" + game_id)
+        return {"ok": True, "message": "Solicitação enviada ao Steam."}
+
     if kind == "open_url":
         raw = str(params.get("url", "")).strip()
         parsed = urlparse(raw)
