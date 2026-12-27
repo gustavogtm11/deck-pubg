@@ -19,10 +19,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install agent dependencies
-        run: pip install -r requirements.txt
-      - name: Run deck model and storage tests
-        run: python -m unittest -v test_deck_storage.py
+      - name: Install test dependencies
+        run: pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.34,<1" "psutil>=6.1,<8"
+      - name: Run deck model, storage and editor persistence tests
+        run: |
+          python -m unittest -v test_deck_storage.py
+          python -m unittest -v test_editor_persistence.py
 
   build-windows:
     runs-on: windows-latest
@@ -37,7 +39,7 @@ jobs:
       - name: Install Windows editor dependencies
         run: pip install -r requirements.txt pyinstaller
       - name: Build Windows executable
-        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck windows_editor.py
+        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck --hidden-import main --hidden-import deck_schema --hidden-import storage windows_editor.py
       - uses: actions/upload-artifact@v4
         with:
           name: pubg-deck-windows
