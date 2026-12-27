@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ComponentType } from 'react';
 import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Wifi, Zap, ChevronLeft, ChevronRight, RefreshCw, LockKeyhole, Volume1, Volume2, Camera, Play, SkipForward, Lock } from 'lucide-react';
 import { themes, type ThemeKey } from './themes';
+import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning';
 
 const buttonIcons: Record<string, ComponentType<{ size?: number }>> = {
   'gamepad-2': Gamepad2, 'volume-1': Volume1, 'volume-2': Volume2,
@@ -80,6 +81,29 @@ export default function App() {
     } catch (error) {
       setConnected(false);
       setNotice(error instanceof Error ? error.message : 'Não foi possível conectar.');
+    } finally { setBusy(false); }
+  };
+
+  const scanPairingQr = async () => {
+    setBusy(true); setNotice('');
+    try {
+      const support = await BarcodeScanner.isSupported();
+      if (!support.supported) throw new Error('Leitor QR indisponível neste dispositivo.');
+      const permission = await BarcodeScanner.requestPermissions();
+      if (permission.camera !== 'granted') throw new Error('Permita o uso da câmera para ler o QR Code.');
+      const result = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] });
+      const raw = result.barcodes[0]?.rawValue;
+      if (!raw) throw new Error('Nenhum QR Code foi lido.');
+      const parsed = new URL(raw);
+      const nextHost = parsed.searchParams.get('host') || '';
+      const nextCode = parsed.searchParams.get('code') || '';
+      const nextPort = parsed.searchParams.get('port') || '8765';
+      if (!nextHost || !/^\\d{6}$/.test(nextCode)) throw new Error('QR Code do PUBG Deck inválido.');
+      setHost(nextHost + (nextPort !== '8765' ? ':' + nextPort : ''));
+      setCode(nextCode);
+      setNotice('QR Code lido. Toque em PAREAR E SINCRONIZAR.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Não foi possível ler o QR Code.');
     } finally { setBusy(false); }
   };
 
@@ -171,7 +195,9 @@ export default function App() {
     {tab === 'settings' && <section className="content">
       <div className="section-title"><span>CONEXÃO COM O WINDOWS</span><small>MESMA REDE WI-FI</small></div>
       <div className="panel connection-panel">
-        <label>IP do computador (ex.: 192.168.0.20)</label><input value={host} onChange={e => setHost(e.target.value)} placeholder="192.168.0.20" autoCapitalize="none"/>
+        <button className="primary" disabled={busy} onClick={scanPairingQr}>{busy ? 'AGUARDE...' : '📷 LER QR CODE DO WINDOWS'}</button>
+        <p>Abra o PUBG Deck no PC e aponte a câmera do tablet para o QR Code exibido na tela.</p>
+        <label>IP do computador (preenchido pelo QR Code)</label><input value={host} onChange={e => setHost(e.target.value)} placeholder="192.168.0.20" autoCapitalize="none"/>
         <label>PIN de pareamento exibido no editor Windows</label><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" inputMode="numeric" maxLength={6}/>
         <button className="primary" disabled={busy || code.length !== 6 || !host.trim()} onClick={connect}>{busy ? 'CONECTANDO...' : 'PAREAR E SINCRONIZAR'}</button>
         {connected && <button className="secondary" onClick={() => {setConnected(false);setToken('');setDeck(null);localStorage.removeItem('deck-token');}}>DESCONECTAR DISPOSITIVO</button>}
