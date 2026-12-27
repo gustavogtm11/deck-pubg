@@ -1,72 +1,178 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Volume2, Wifi, Zap } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Wifi, Zap, ChevronLeft, ChevronRight, RefreshCw, LockKeyhole } from 'lucide-react';
 import { themes, type ThemeKey } from './themes';
 
-type Tab = 'dashboard' | 'pubg' | 'audio' | 'system' | 'settings';
+type Action = { type: string; parameters: Record<string, unknown> };
+type DeckButton = { id: string; label: string; x: number; y: number; width: number; height: number; enabled: boolean; style: { background: string; foreground: string; border: string; border_width: number; radius: number; image?: string | null; font_size: number }; action: Action };
+type Page = { id: string; name: string; columns: number; rows: number; buttons: DeckButton[] };
+type Profile = { id: string; name: string; description: string; pages: Page[] };
+type Deck = { revision: number; active_profile_id: string; theme: string; profiles: Profile[] };
+type Metrics = { host: string; cpu: { usage_percent: number }; memory: { total_bytes: number; used_bytes: number; usage_percent: number } };
 
 export default function App() {
-  const [theme, setTheme] = useState<ThemeKey>('pubg');
-  const [tab, setTab] = useState<Tab>('dashboard');
-  const [pcAddress, setPcAddress] = useState('');
-  const current = themes[theme];
+  const [theme, setTheme] = useState<ThemeKey>((localStorage.getItem('deck-theme') as ThemeKey) || 'pubg');
+  const [tab, setTab] = useState<'deck'|'dashboard'|'settings'>('deck');
+  const [host, setHost] = useState(localStorage.getItem('deck-host') || '');
+  const [code, setCode] = useState('');
+  const [token, setToken] = useState(localStorage.getItem('deck-token') || '');
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [profileId, setProfileId] = useState('');
+  const [pageIndex, setPageIndex] = useState(0);
+  const [connected, setConnected] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const current = themes[theme] || themes.pubg;
   const css = useMemo(() => ({
     '--bg': current.colors.bg, '--panel': current.colors.panel, '--panel2': current.colors.panel2,
     '--text': current.colors.text, '--muted': current.colors.muted, '--accent': current.colors.accent,
     '--accent2': current.colors.accent2, '--danger': current.colors.danger
   } as CSSProperties), [current]);
+  const baseUrl = useMemo(() => {
+    const clean = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    return clean ? 'http://' + (clean.includes(':') ? clean : clean + ':8765') : '';
+  }, [host]);
+
+  const request = useCallback(async (path: string, init: RequestInit = {}, bearer = token) => {
+    if (!baseUrl) throw new Error('Informe o IP do computador na rede Wi-Fi.');
+    const response = await fetch(baseUrl + path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}), ...init.headers }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.detail || 'Erro HTTP ' + response.status);
+    return payload;
+  }, [baseUrl, token]);
+
+  const refresh = useCallback(async (bearer = token) => {
+    const values = await Promise.all([
+      request('/api/v1/deck', {}, bearer),
+      request('/api/v1/metrics', {}, bearer)
+    ]);
+    const nextDeck = values[0] as Deck;
+    setDeck(nextDeck);
+    setMetrics(values[1] as Metrics);
+    setConnected(true);
+    const active = nextDeck.profiles.find(p => p.id === profileId) || nextDeck.profiles.find(p => p.id === nextDeck.active_profile_id) || nextDeck.profiles[0];
+    if (active) setProfileId(active.id);
+    setNotice('');
+  }, [request, token, profileId]);
+
+  const connect = async () => {
+    setBusy(true); setNotice('');
+    try {
+      const response = await request('/api/v1/pair', { method: 'POST', body: JSON.stringify({ code }) }, '');
+      setToken(response.token);
+      localStorage.setItem('deck-token', response.token);
+      localStorage.setItem('deck-host', host.trim());
+      await refresh(response.token);
+      setTab('deck');
+    } catch (error) {
+      setConnected(false);
+      setNotice(error instanceof Error ? error.message : 'Não foi possível conectar.');
+    } finally { setBusy(false); }
+  };
+
+  const reconnect = useCallback(async () => {
+    if (!token || !host.trim()) return;
+    try { await refresh(token); }
+    catch (error) {
+      setConnected(false);
+      setNotice(error instanceof Error ? error.message : 'Conexão perdida.');
+    }
+  }, [token, host, refresh]);
+
+  useEffect(() => { reconnect(); }, []);
+  useEffect(() => {
+    if (!connected) return;
+    const timer = window.setInterval(() => {
+      request('/api/v1/metrics').then(setMetrics).catch(() => setConnected(false));
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [connected, request]);
+
+  const profile = deck?.profiles.find(p => p.id === profileId) || deck?.profiles[0];
+  const page = profile?.pages[pageIndex] || profile?.pages[0];
+  const doAction = async (button: DeckButton) => {
+    if (!button.enabled || !connected) return;
+    if (button.action.type === 'navigate_page') {
+      const next = profile?.pages.findIndex(p => p.id === button.action.parameters.page_id);
+      if (next !== undefined && next >= 0) setPageIndex(next);
+      return;
+    }
+    setBusy(true); setNotice('');
+    try {
+      const result = await request('/api/v1/actions/execute', {
+        method: 'POST',
+        body: JSON.stringify({ button_id: button.id, action: button.action })
+      });
+      setNotice(result.message || 'Comando enviado ao PC.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Falha ao executar o comando.');
+    } finally { setBusy(false); }
+  };
 
   const nav = [
+    { id: 'deck' as const, label: 'Deck', icon: Gamepad2 },
     { id: 'dashboard' as const, label: 'Painel', icon: Gauge },
-    { id: 'pubg' as const, label: 'PUBG', icon: Gamepad2 },
-    { id: 'audio' as const, label: 'Áudio', icon: Volume2 },
-    { id: 'system' as const, label: 'Sistema', icon: Monitor },
     { id: 'settings' as const, label: 'Ajustes', icon: Settings2 }
   ];
 
   return <main className="app" style={css}>
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Gamepad2 size={22}/></div><div><strong>PUBG DECK</strong><small>PC COMMAND CENTER</small></div></div>
-      <div className="connection"><span className="pulse"/><span>AGUARDANDO PC</span></div>
+      <div className={connected ? 'connection online' : 'connection'}><span className="pulse"/><span>{connected ? 'CONECTADO • ' + (metrics?.host || 'PC') : 'DESCONECTADO'}</span></div>
     </header>
-    <section className="hero">
-      <div className="eyebrow">BATTLE STATION / LOCAL NETWORK</div>
-      <h1>{tab === 'dashboard' ? 'CENTRAL DE COMANDO' : nav.find(n => n.id === tab)?.label.toUpperCase()}</h1>
-      <p>Seu PC gamer, sob seu controle.</p>
-    </section>
+    <section className="hero"><div className="eyebrow">BATTLE STATION / LOCAL NETWORK</div><h1>{tab === 'deck' ? (profile?.name || 'SEU DECK') : tab === 'dashboard' ? 'CENTRAL DE COMANDO' : 'AJUSTES'}</h1><p>{connected ? 'Layout sincronizado com o editor Windows.' : 'Conecte ao agente Windows para carregar seu deck.'}</p></section>
     <nav className="nav">{nav.map(item => { const Icon = item.icon; return <button key={item.id} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setTab(item.id)}><Icon size={18}/><span>{item.label}</span></button>; })}</nav>
 
+    {tab === 'deck' && <section className="content">
+      {!connected || !page ? <div className="panel empty"><Wifi size={30}/><h3>Seu deck está aguardando o PC</h3><p>Abra o editor Windows, copie o IP e o PIN exibidos na parte superior e informe-os em Ajustes.</p><button className="primary" onClick={() => setTab('settings')}>CONFIGURAR CONEXÃO</button></div> : <>
+        <div className="deck-toolbar">
+          <select value={profile?.id || ''} onChange={e => { setProfileId(e.target.value); setPageIndex(0); }} aria-label="Perfil">{deck?.profiles.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select>
+          <span className="revision">REV. {deck?.revision}</span>
+          <button className="icon-button" onClick={() => refresh()} title="Atualizar layout"><RefreshCw size={16}/></button>
+        </div>
+        {profile && profile.pages.length > 1 && <div className="page-tabs"><button className="icon-button" onClick={() => setPageIndex(i => Math.max(0, i-1))} disabled={pageIndex===0}><ChevronLeft size={16}/></button>{profile.pages.map((p,i)=><button key={p.id} className={i===pageIndex?'page-tab active':'page-tab'} onClick={()=>setPageIndex(i)}>{p.name}</button>)}<button className="icon-button" onClick={() => setPageIndex(i => Math.min(profile.pages.length-1, i+1))} disabled={pageIndex>=profile.pages.length-1}><ChevronRight size={16}/></button></div>}
+        <div className="deck-grid" style={{gridTemplateColumns:'repeat(' + page.columns + ', minmax(0, 1fr))',gridTemplateRows:'repeat(' + page.rows + ', minmax(76px, 1fr))'}}>
+          {page.buttons.map(button => <button key={button.id} disabled={!button.enabled || busy} className="deck-button" onClick={() => doAction(button)} style={{gridColumn:(button.x+1) + ' / span ' + button.width,gridRow:(button.y+1) + ' / span ' + button.height,background:button.style.background,color:button.style.foreground,borderColor:button.style.border,borderWidth:button.style.border_width,borderRadius:button.style.radius,fontSize:'clamp(9px, ' + button.style.font_size + 'px, 20px)'}}>
+            {button.style.image && <img src={button.style.image} alt="" />}
+            <span>{button.label}</span>
+            <small>{button.action.type.replaceAll('_',' ').toUpperCase()}</small>
+          </button>)}
+        </div>
+        {notice && <p className="notice" role="status">{notice}</p>}
+      </>}
+    </section>}
+
     {tab === 'dashboard' && <section className="content">
-      <div className="section-title"><span>MONITORAMENTO</span><small>AGUARDANDO LEITURA DOS SENSORES</small></div>
+      <div className="section-title"><span>MONITORAMENTO</span><small>{connected ? 'ATUALIZAÇÃO AUTOMÁTICA' : 'AGUARDANDO CONEXÃO'}</small></div>
       <div className="metric-grid">
-        <Metric icon={<Cpu/>} label="CPU" value="--" unit="%" detail="Uso do processador"/>
-        <Metric icon={<Zap/>} label="GPU" value="--" unit="%" detail="Uso da placa de vídeo"/>
-        <Metric icon={<Activity/>} label="RAM" value="--" unit="GB" detail="Memória em uso"/>
-        <Metric icon={<HardDrive/>} label="TEMPERATURA" value="--" unit="°C" detail="Sensores disponíveis"/>
+        <Metric icon={<Cpu/>} label="CPU" value={metrics ? metrics.cpu.usage_percent.toFixed(0) : '--'} unit="%" detail="Uso do processador" percent={metrics?.cpu.usage_percent}/>
+        <Metric icon={<Zap/>} label="GPU" value="--" unit="%" detail="Sensor ainda não integrado"/>
+        <Metric icon={<Activity/>} label="RAM" value={metrics ? (metrics.memory.used_bytes/1024**3).toFixed(1) : '--'} unit="GB" detail={metrics ? metrics.memory.usage_percent.toFixed(0) + '% em uso' : 'Memória do PC'} percent={metrics?.memory.usage_percent}/>
+        <Metric icon={<HardDrive/>} label="TEMPERATURA" value="--" unit="°C" detail="Sensor ainda não integrado"/>
       </div>
-      <div className="panel wide"><div className="panel-heading"><span>STATUS DA CONEXÃO</span><Wifi size={18}/></div><p>Instale e execute o agente Windows. Depois informe o endereço local do PC na tela de ajustes para parear os dispositivos.</p></div>
+      <div className="panel wide"><div className="panel-heading"><span>STATUS DO PC</span><Monitor size={18}/></div><p>{connected ? 'Conectado a ' + metrics?.host + '. O layout é carregado do Windows.' : 'Conecte o celular ao agente Windows na mesma rede Wi-Fi.'}</p></div>
     </section>}
-
-    {tab === 'pubg' && <section className="content">
-      <div className="game-banner"><div className="game-tag">GAME PROFILE / 001</div><h2>BATTLEGROUNDS</h2><p>Perfil tático • PUBG para PC</p><div className="game-actions"><button className="primary" onClick={() => alert('O atalho será habilitado após conectar ao agente Windows.')}>ABRIR PUBG</button><button className="secondary" onClick={() => setTab('settings')}>CONFIGURAR PERFIL</button></div></div>
-      <div className="section-title"><span>ATALHOS DO JOGO</span><small>PERSONALIZÁVEIS</small></div>
-      <div className="shortcut-grid">{[['⌨','Teclas rápidas'],['◉','Alternar janela'],['▣','Captura de tela'],['⚙','Configurações']].map(([icon,label]) => <button className="shortcut" key={label} onClick={() => alert('Conecte o agente Windows para configurar este atalho.')}><b>{icon}</b><span>{label}</span></button>)}</div>
-      <p className="notice">Atalhos serão enviados pelo agente Windows. O app não modifica arquivos do jogo nem interfere no anti-cheat.</p>
-    </section>}
-
-    {tab === 'audio' && <section className="content"><div className="section-title"><span>MIXER DE ÁUDIO</span><small>AGENTE WINDOWS NECESSÁRIO</small></div><div className="panel"><Volume2/><h3>Controle de volume por aplicativo</h3><p>Volume geral, microfone, saída de áudio e mixer individual serão disponibilizados após o pareamento.</p></div></section>}
-
-    {tab === 'system' && <section className="content"><div className="section-title"><span>SISTEMA</span><small>TELEMETRIA LOCAL</small></div><div className="panel"><Monitor/><h3>Processos e desempenho</h3><p>Visualização de processos, memória, rede e atalhos do Windows. Ações de encerramento terão confirmação.</p></div></section>}
 
     {tab === 'settings' && <section className="content">
-      <div className="section-title"><span>PERSONALIZAÇÃO</span><small>ESCOLHA SUA IDENTIDADE</small></div>
-      <div className="theme-grid">{(Object.entries(themes) as [ThemeKey, typeof themes[ThemeKey]][]).map(([key, value]) => <button key={key} className={theme === key ? 'theme-card selected' : 'theme-card'} onClick={() => setTheme(key)}><div className="swatches">{[value.colors.bg,value.colors.panel,value.colors.accent,value.colors.accent2].map(c => <i key={c} style={{background:c}}/>)}</div><strong>{value.label}</strong><small>{value.description}</small></button>)}</div>
-      <div className="panel connection-panel"><div className="panel-heading"><span>PAREAR COM O PC</span><Wifi size={18}/></div><label>Endereço local do PC</label><input value={pcAddress} onChange={e => setPcAddress(e.target.value)} placeholder="Ex.: 192.168.0.10"/><button className="primary" onClick={() => alert('O pareamento será ativado quando o agente Windows estiver pronto.')}>CONECTAR</button></div>
+      <div className="section-title"><span>CONEXÃO COM O WINDOWS</span><small>MESMA REDE WI-FI</small></div>
+      <div className="panel connection-panel">
+        <label>IP do computador (ex.: 192.168.0.20)</label><input value={host} onChange={e => setHost(e.target.value)} placeholder="192.168.0.20" autoCapitalize="none"/>
+        <label>PIN de pareamento exibido no editor Windows</label><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" inputMode="numeric" maxLength={6}/>
+        <button className="primary" disabled={busy || code.length !== 6 || !host.trim()} onClick={connect}>{busy ? 'CONECTANDO...' : 'PAREAR E SINCRONIZAR'}</button>
+        {connected && <button className="secondary" onClick={() => {setConnected(false);setToken('');setDeck(null);localStorage.removeItem('deck-token');}}>DESCONECTAR DISPOSITIVO</button>}
+        {notice && <p className="notice">{notice}</p>}
+      </div>
+      <div className="section-title"><span>TEMAS VISUAIS</span><small>SOMENTE APARÊNCIA DO APK</small></div>
+      <div className="theme-grid">{(Object.entries(themes) as [ThemeKey, typeof themes[ThemeKey]][]).map(([key,value])=><button key={key} className={theme===key?'theme-card selected':'theme-card'} onClick={()=>{setTheme(key);localStorage.setItem('deck-theme',key);}}><div className="swatches">{[value.colors.bg,value.colors.panel,value.colors.accent,value.colors.accent2].map(c=><i key={c} style={{background:c}}/>)}</div><strong>{value.label}</strong><small>{value.description}</small></button>)}</div>
+      <div className="panel safety"><LockKeyhole size={18}/><p>O PIN autoriza o pareamento. Depois disso, o aplicativo usa um token local. Os comandos só são aceitos se o botão e a ação coincidirem com o layout salvo no Windows.</p></div>
     </section>}
-
     <footer><span>PUBG DECK</span><span>LOCAL • PRIVATE • GAMING</span></footer>
   </main>;
 }
 
-function Metric({icon,label,value,unit,detail}:{icon:ReactNode,label:string,value:string,unit:string,detail:string}) {
-  return <article className="metric"><div className="metric-head">{icon}<span>{label}</span><i/></div><div className="metric-value">{value}<small>{unit}</small></div><p>{detail}</p><div className="meter"><i/></div></article>;
+function Metric({icon,label,value,unit,detail,percent}:{icon:React.ReactNode,label:string,value:string,unit:string,detail:string,percent?:number}) {
+  return <article className="metric"><div className="metric-head">{icon}<span>{label}</span><i/></div><div className="metric-value">{value}<small>{unit}</small></div><p>{detail}</p><div className="meter"><i style={{width:Math.max(0,Math.min(100,percent || 0)) + '%'}}/></div></article>;
 }
