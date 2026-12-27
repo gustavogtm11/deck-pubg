@@ -1,11 +1,12 @@
 @echo off
-setlocal
+setlocal EnableExtensions
 cd /d "%~dp0agent"
 
-REM PUBG Deck uses the latest stable Python 3.15 line.
+REM PUBG Deck requires Python 3.15. Recreate old virtual environments automatically.
+echo [PUBG Deck] Verificando Python 3.15...
 py -3.15 --version >nul 2>&1
 if errorlevel 1 (
-  echo [PUBG Deck] Python 3.15 nao encontrado. Instalando a versao atual...
+  echo [PUBG Deck] Python 3.15 nao encontrado. Tentando instalar...
   where winget >nul 2>&1
   if errorlevel 1 (
     echo O Windows Package Manager nao foi encontrado.
@@ -22,17 +23,34 @@ if errorlevel 1 (
   )
 )
 
+REM Detect the interpreter inside an existing venv. Old packages may have Python 3.12 here.
+if exist ".venv\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3,15) else 1)"
+  if errorlevel 1 (
+    echo [PUBG Deck] Ambiente antigo detectado. Recriando com Python 3.15...
+    rmdir /s /q .venv
+  )
+)
+
 if not exist ".venv\Scripts\python.exe" (
-  echo [PUBG Deck] Criando ambiente local com Python 3.15...
+  echo [PUBG Deck] Criando ambiente virtual com Python 3.15...
   py -3.15 -m venv .venv
   if errorlevel 1 (
-    echo Falha ao criar o ambiente Python.
+    echo Falha ao criar o ambiente Python 3.15.
     pause
     exit /b 1
   )
 )
 
-echo [PUBG Deck] Atualizando ferramentas e dependencias...
+".venv\Scripts\python.exe" -c "import sys; print('[PUBG Deck] Usando Python', sys.version)"
+".venv\Scripts\python.exe" -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3,15) else 1)"
+if errorlevel 1 (
+  echo ERRO: o ambiente virtual nao esta usando Python 3.15.
+  pause
+  exit /b 1
+)
+
+echo [PUBG Deck] Atualizando pip e instalando dependencias...
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
 if errorlevel 1 (
