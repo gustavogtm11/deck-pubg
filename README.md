@@ -25,7 +25,7 @@ O **executável Windows é o editor e a central de configuração**. O **APK And
 - Recebe perfis, páginas, linhas, colunas e botões do Windows.
 - Renderiza a grade de forma responsiva para smartphones e tablets.
 - Layout somente leitura: não há edição, arraste nem reposicionamento no APK.
-- Mostra métricas reais de CPU e RAM recebidas do PC.
+- Mostra métricas reais de CPU e RAM e, quando disponível, uso/memória/temperatura de GPU NVIDIA via nvidia-smi.
 - Temas aplicados a partir da configuração Windows.
 - Exibe ícones conhecidos e imagens configuradas por URL acessível ao celular.
 
@@ -46,8 +46,8 @@ O **executável Windows é o editor e a central de configuração**. O **APK And
 
 ## Limitações que ainda faltam
 
-- GPU e temperaturas ainda não estão integradas.
-- Mixer individual por aplicativo ainda não está implementado.
+- Sensores NVIDIA estão disponíveis via nvidia-smi; temperatura de CPU e sensores AMD/Intel ainda faltam.
+- Mixer individual por aplicativo tem ação de volume fixa configurável por botão; painel visual com sliders por aplicativo ainda falta.
 - Seletor de arquivos/imagens e biblioteca de ícones ainda precisam de refinamento. O editor aceita nomes de ícones e URLs de imagem.
 - Backup/importação/exportação ainda não tem interface.
 - A conexão HTTP local é indicada apenas para rede Wi-Fi privada confiável. Não encaminhe a porta 8765 para a internet.
