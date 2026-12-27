@@ -70,14 +70,7 @@ Não há deploy, domínio, hospedagem ou instalador Windows. A primeira iniciali
 ## Compilar localmente
 
 ### Windows
-```powershell
-cd agent
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python windows_editor.py
-```
-
+Execute `Iniciar-PUBGDeck.bat` na raiz do pacote. Ele cria o ambiente virtual, instala as dependências e abre o editor local no navegador.
 ### Android
 ```powershell
 cd app
