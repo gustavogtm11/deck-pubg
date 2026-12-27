@@ -40,7 +40,7 @@ jobs:
       - name: Install Windows editor dependencies
         run: pip install -r requirements.txt pyinstaller
       - name: Build Windows executable
-        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck --hidden-import main --hidden-import deck_schema --hidden-import storage --hidden-import security --hidden-import action_runner --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.lifespan.on --collect-all PySide6 --collect-all pyautogui windows_editor.py
+        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck --hidden-import main --hidden-import deck_schema --hidden-import storage --hidden-import security --hidden-import action_runner --hidden-import pycaw.pycaw --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.lifespan.on --collect-all PySide6 --collect-all pyautogui --collect-all pycaw --collect-all comtypes windows_editor.py
       - uses: actions/upload-artifact@v4
         with:
           name: pubg-deck-windows
