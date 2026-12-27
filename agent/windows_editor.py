@@ -267,7 +267,7 @@ class MainWindow(QMainWindow):
         self.icon_edit.editingFinished.connect(self.save_button_properties)
         self.image_edit.editingFinished.connect(self.save_button_properties)
         form.addRow("Ícone (nome Lucide)", self.icon_edit)
-        form.addRow("Imagem (caminho/URL)", self.image_edit)
+        form.addRow("Imagem (URL acessível no celular)", self.image_edit)
         self.params_edit = QPlainTextEdit()
         self.params_edit.setPlaceholderText('Parâmetros JSON. Ex.: {"path":"C:\\\\Games\\\\..."}')
         self.params_edit.setMaximumHeight(115)
