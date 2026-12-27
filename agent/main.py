@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import socket
+from pathlib import Path
 import subprocess
 import time
 from datetime import datetime, timezone
 
 import psutil
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -153,3 +155,38 @@ def run_action(request: ActionRequest, authorization: str | None = Header(defaul
         raise HTTPException(status_code=500, detail=f"Falha ao executar ação: {type(exc).__name__}") from exc
 
 
+
+
+EDITOR_FILE = Path(__file__).parent / "editor.html"
+
+
+def require_local_editor(request: Request):
+    client = request.client.host if request.client else ""
+    if client not in {"127.0.0.1", "::1", "localhost"}:
+        raise HTTPException(status_code=403, detail="O editor só pode ser administrado neste computador.")
+
+
+@app.get("/", response_class=HTMLResponse)
+@app.get("/editor", response_class=HTMLResponse)
+def local_editor():
+    if not EDITOR_FILE.exists():
+        raise HTTPException(status_code=500, detail="Arquivo do editor local não encontrado.")
+    return EDITOR_FILE.read_text(encoding="utf-8")
+
+
+@app.get("/api/editor/config")
+def editor_config(request: Request):
+    require_local_editor(request)
+    return deck_storage.load()
+
+
+@app.put("/api/editor/config")
+def update_editor_config(config: DeckConfig, request: Request):
+    require_local_editor(request)
+    return deck_storage.save(config)
+
+
+@app.get("/api/editor/status")
+def editor_status(request: Request):
+    require_local_editor(request)
+    return {"status": "ok", "pairing_pin": pairing.code, "revision": deck_storage.load().revision}
