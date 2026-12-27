@@ -96,3 +96,15 @@ node scripts/allow-lan-http.mjs
 ```
 
 Depois, compile o projeto Android pelo Gradle/Android Studio.
+
+
+## Conexão automática e inicialização
+
+- O agente Windows anuncia a presença do PC por UDP broadcast na porta **8766**, sem transmitir o PIN ou o token.
+- O aplicativo Android escuta esse anúncio e localiza o PC automaticamente. O pareamento inicial consulta o PIN pela API local; após o pareamento, o token salvo permite reconexões sem novo PIN.
+- O Firewall do Windows precisa permitir TCP **8765** (API) e UDP **8766** (descoberta), restritos à sub-rede local. Execute o novo `Iniciar-PUBGDeck.bat` e aceite a solicitação do Windows para criar as regras.
+- O editor Windows abre em uma janela própria do Microsoft Edge (modo aplicativo). Se o Edge não estiver instalado nos caminhos padrão, o launcher abre o navegador padrão.
+- No editor, marque **Abrir o PUBG Deck automaticamente quando o Windows iniciar** para registrar a inicialização no perfil atual do Windows. A opção pode ser desativada no mesmo local.
+- O aplicativo Android usa a largura total da tela e respeita uma área superior para a barra de status do sistema.
+
+A descoberta automática depende de o roteador permitir broadcasts entre os dispositivos. Redes de convidados ou isolamento de clientes podem bloquear esse tráfego mesmo quando a API TCP funciona.
