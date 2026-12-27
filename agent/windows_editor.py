@@ -26,6 +26,7 @@ ACTIONS = [
     ("Abrir endereço", "open_url"),
     ("Atalho de teclado", "keyboard_shortcut"),
     ("Volume do sistema", "system_volume"),
+    ("Volume de aplicativo", "app_volume"),
     ("Reproduzir / pausar mídia", "media_play_pause"),
     ("Próxima faixa", "media_next"),
     ("Faixa anterior", "media_previous"),
