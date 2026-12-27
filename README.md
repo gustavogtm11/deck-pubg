@@ -4,12 +4,14 @@ Aplicativo de controle e monitoramento do PC gamer pelo Android, conectado pela 
 
 ## Conceito principal
 
-O **executável Windows é o editor e a central de configuração**. O **APK Android é somente o deck de execução**: recebe o layout configurado no PC e executa os botões ao tocar. O Android não permite arrastar, mover ou editar botões.
+O **editor é uma aplicação web local**, aberta em `http://127.0.0.1:8765/editor`, sem deploy, domínio ou hospedagem. O agente Python roda no próprio PC, serve a interface HTML/CSS/JavaScript, mantém o SQLite e executa as ações do Windows. O **APK Android é somente o deck de execução**: recebe o layout configurado no PC e executa os botões ao tocar. O Android não permite arrastar, mover ou editar botões.
 
 ## O que já está implementado
 
-### Editor Windows
-- Aplicativo desktop PySide6, empacotado como executável Windows pelo GitHub Actions.
+### Editor web local
+- Interface HTML, CSS e JavaScript servida pelo agente local.
+- Administração da configuração restrita ao próprio computador.
+- Grade, páginas, perfis, botões, ações e estilos editáveis pelo navegador.
 - Grade por página com 1 a 12 colunas e linhas.
 - Arrastar e reposicionar botões no canvas.
 - Criar e excluir botões e páginas.
@@ -36,21 +38,21 @@ O **executável Windows é o editor e a central de configuração**. O **APK And
 - Ações permitidas: abrir aplicativo/atalho, abrir endereço HTTP/HTTPS, atalhos de teclado permitidos, volume geral, comandos de mídia, mostrar área de trabalho, bloquear estação e abrir Gerenciador de Tarefas.
 - Não há execução de comandos de shell arbitrários.
 
-## Instalação (arquivos gerados pelo GitHub Actions)
+## Iniciar no Windows
 
-Na página de uma execução concluída em **Actions**, baixe os artefatos:
-- `pubg-deck-windows-installer`: instalador `PUBGDeck-Setup.exe`.
-- `pubg-deck-windows`: executável portátil `PUBGDeck.exe`.
-- `pubg-deck-debug-apk`: APK Android instalável diretamente.
+1. Instale Python 3.12 e marque **Add Python to PATH**.
+2. Extraia o pacote `PUBGDeck-Web.zip`.
+3. Execute `Iniciar-PUBGDeck.bat`.
+4. Na primeira execução, o script cria um ambiente Python e instala as dependências.
+5. O navegador abre o editor local. Mantenha a janela do terminal aberta enquanto usar o deck.
+6. Para conectar o APK, deixe o celular na mesma rede Wi-Fi e informe o IP e o PIN de pareamento mostrados no topo do editor.
 
-No Windows, execute o instalador e permita o acesso à rede privada quando o Firewall do Windows solicitar. Abra o PUBG Deck, mantenha o PC e o Android na mesma rede Wi-Fi, informe no APK o IP e o PIN exibidos no editor e toque em **Parear e sincronizar**. Não publique nem encaminhe a porta 8765 para a internet.
-
-O APK atual é uma compilação **debug**, adequada para instalação manual e testes, não um pacote de produção assinado. O Windows installer ainda não possui assinatura digital, portanto o SmartScreen pode exibir o aviso de editor desconhecido.
+Não há deploy, domínio, hospedagem ou instalador Windows. A primeira inicialização precisa de internet para baixar as dependências Python. O agente usa a porta 8765 para a conexão com o APK. Não encaminhe essa porta para a internet.
 
 ## Arquitetura
 
 - Android: React + TypeScript + Capacitor.
-- Windows: PySide6 + agente Python/FastAPI.
+- Windows: editor web local (HTML/CSS/JavaScript) + agente Python/FastAPI.
 - Comunicação: Wi-Fi local, porta TCP 8765.
 - Configurações: SQLite local no PC.
 - APK: build debug gerado pelo GitHub Actions.
