@@ -43,6 +43,14 @@ O primeiro pareamento cria um token local. O PIN não é publicado por endpoint;
 
 Não há execução de comandos de shell arbitrários. Ações são uma lista permitida e validadas no agente.
 
+Exemplos de parâmetros no campo JSON do editor:
+- Abrir aplicativo: `{"path":"C:\\Program Files\\MeuApp\\app.exe"}`
+- Atalho: `{"keys":["CTRL","SHIFT","ESC"]}`
+- Volume geral: `{"direction":"down","step":5}`
+- Volume de aplicativo: `{"process":"chrome.exe","level":25}`
+
+O volume por aplicativo usa o nome do processo em execução e define um nível fixo de 0 a 100%. Para montar um controle deslizante visual por aplicativo no Android, ainda será necessária uma etapa adicional.
+
 ## Compilar
 
 O GitHub Actions gera dois artefatos de desenvolvimento:
