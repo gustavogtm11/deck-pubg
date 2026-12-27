@@ -40,10 +40,10 @@ O **editor é uma aplicação web local**, aberta em `http://127.0.0.1:8765/edit
 
 ## Iniciar no Windows
 
-1. O iniciador instala Python 3.15 automaticamente pelo Windows Package Manager, se necessário.
+1. O iniciador exige Python 3.15 e tenta instalá-lo automaticamente pelo Windows Package Manager, se necessário. Se encontrar um ambiente virtual antigo criado com Python 3.12, ele o remove e recria com Python 3.15.
 2. Extraia o pacote `PUBGDeck-Web.zip`.
 3. Execute `Iniciar-PUBGDeck.bat`.
-4. Na primeira execução, o script cria um ambiente Python e instala as dependências.
+4. Na primeira execução, o script cria um ambiente Python 3.15 e instala as dependências. Ambientes antigos de versões anteriores são recriados automaticamente.
 5. O navegador abre o editor local. Mantenha a janela do terminal aberta enquanto usar o deck.
 6. Para conectar o APK, deixe o celular na mesma rede Wi-Fi e informe o IP e o PIN de pareamento mostrados no topo do editor.
 
