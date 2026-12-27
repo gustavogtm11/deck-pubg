@@ -5,92 +5,130 @@ import socket
 from datetime import datetime, timezone
 
 import psutil
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
-from deck_schema import DeckConfig
+from action_runner import ActionError, execute_action
+from deck_schema import ActionConfig, DeckConfig
+from security import PairingManager
 from storage import DeckStorage
 
-app = FastAPI(title="PUBG Deck Windows Agent", version="0.2.0")
+app = FastAPI(title="PUBG Deck Windows Agent", version="0.4.0")
 deck_storage = DeckStorage()
+pairing = PairingManager()
 
-# Development CORS for the local Android WebView. The agent must remain on the
-# trusted home LAN and must never be port-forwarded to the public internet.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=False,
-    allow_methods=["GET"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*", "Authorization", "Content-Type"],
 )
+
+
+class PairRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6)
+
+
+class ActionRequest(BaseModel):
+    button_id: str
+    action: ActionConfig
+
+
+def require_pairing(authorization: str | None):
+    token = authorization.removeprefix("Bearer ").strip() if authorization else ""
+    if not pairing.verify(token):
+        raise HTTPException(status_code=401, detail="Dispositivo não pareado. Informe o código exibido no Windows.")
 
 
 def get_metrics() -> dict:
     memory = psutil.virtual_memory()
-    cpu = psutil.cpu_percent(interval=None)
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "host": socket.gethostname(),
-        "cpu": {"usage_percent": cpu},
+        "cpu": {"usage_percent": psutil.cpu_percent(interval=None)},
         "memory": {
-            "total_bytes": memory.total,
-            "used_bytes": memory.used,
-            "available_bytes": memory.available,
-            "usage_percent": memory.percent,
+            "total_bytes": memory.total, "used_bytes": memory.used,
+            "available_bytes": memory.available, "usage_percent": memory.percent,
         },
-        "gpu": {"available": False, "reason": "GPU sensor integration pending"},
-        "temperatures": {"available": False, "reason": "Hardware sensor integration pending"},
+        "gpu": {"available": False, "reason": "Integração de sensores GPU pendente"},
+        "temperatures": {"available": False, "reason": "Integração de sensores pendente"},
     }
 
 
 @app.get("/health")
 def health() -> dict:
-    config = deck_storage.load()
-    return {
-        "status": "ok",
-        "service": "pubg-deck-agent",
-        "version": app.version,
-        "deck_revision": config.revision,
-    }
+    return {"status": "ok", "service": "pubg-deck-agent", "version": app.version,
+            "deck_revision": deck_storage.load().revision}
+
+
+@app.post("/api/v1/pair")
+def pair_device(request: PairRequest) -> dict:
+    token = pairing.pair(request.code)
+    if not token:
+        raise HTTPException(status_code=403, detail="Código de pareamento incorreto.")
+    return {"token": token, "host": socket.gethostname()}
 
 
 @app.get("/api/v1/metrics")
-def metrics() -> dict:
+def metrics(authorization: str | None = Header(default=None)) -> dict:
+    require_pairing(authorization)
     return get_metrics()
 
 
 @app.get("/api/v1/deck", response_model=DeckConfig)
-def published_deck() -> DeckConfig:
-    """Read-only snapshot consumed by the Android deck."""
+def published_deck(authorization: str | None = Header(default=None)) -> DeckConfig:
+    require_pairing(authorization)
     return deck_storage.load()
 
 
 @app.get("/api/v1/actions")
-def available_actions() -> dict:
-    """Action catalogue shown by the future Windows editor."""
-    return {
-        "actions": [
-            {"type": "open_app", "label": "Abrir aplicativo", "parameters": ["path"]},
-            {"type": "open_url", "label": "Abrir endereço", "parameters": ["url"]},
-            {"type": "keyboard_shortcut", "label": "Atalho de teclado", "parameters": ["keys"]},
-            {"type": "system_volume", "label": "Ajustar volume geral", "parameters": ["direction", "step"]},
-            {"type": "media_play_pause", "label": "Reproduzir / pausar", "parameters": []},
-            {"type": "media_next", "label": "Próxima faixa", "parameters": []},
-            {"type": "media_previous", "label": "Faixa anterior", "parameters": []},
-            {"type": "show_desktop", "label": "Mostrar área de trabalho", "parameters": []},
-            {"type": "lock_workstation", "label": "Bloquear Windows", "parameters": []},
-            {"type": "launch_task_manager", "label": "Abrir Gerenciador de Tarefas", "parameters": []},
-            {"type": "navigate_page", "label": "Abrir página do deck", "parameters": ["page_id"]},
-        ]
+def available_actions(authorization: str | None = Header(default=None)) -> dict:
+    require_pairing(authorization)
+    return {"actions": [
+        {"type": "open_app", "label": "Abrir aplicativo", "parameters": ["path"]},
+        {"type": "open_url", "label": "Abrir endereço", "parameters": ["url"]},
+        {"type": "keyboard_shortcut", "label": "Atalho de teclado", "parameters": ["keys"]},
+        {"type": "system_volume", "label": "Ajustar volume geral", "parameters": ["direction", "step"]},
+        {"type": "media_play_pause", "label": "Reproduzir / pausar", "parameters": []},
+        {"type": "media_next", "label": "Próxima faixa", "parameters": []},
+        {"type": "media_previous", "label": "Faixa anterior", "parameters": []},
+        {"type": "show_desktop", "label": "Mostrar área de trabalho", "parameters": []},
+        {"type": "lock_workstation", "label": "Bloquear Windows", "parameters": []},
+        {"type": "launch_task_manager", "label": "Abrir Gerenciador de Tarefas", "parameters": []},
+        {"type": "navigate_page", "label": "Abrir página do deck", "parameters": ["page_id"]},
+    ]}
+
+
+@app.post("/api/v1/actions/execute")
+def run_action(request: ActionRequest, authorization: str | None = Header(default=None)) -> dict:
+    require_pairing(authorization)
+    config = deck_storage.load()
+    known = {
+        button.id: button
+        for profile in config.profiles
+        for page in profile.pages
+        for button in page.buttons
     }
+    button = known.get(request.button_id)
+    if not button or not button.enabled:
+        raise HTTPException(status_code=404, detail="Botão não encontrado ou desativado no layout do Windows.")
+    if button.action.model_dump() != request.action.model_dump():
+        raise HTTPException(status_code=409, detail="A ação recebida não corresponde à configuração salva no Windows.")
+    try:
+        return execute_action(button.action)
+    except ActionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Falha ao executar ação: {type(exc).__name__}") from exc
 
 
 @app.websocket("/ws/metrics")
-async def metrics_socket(websocket: WebSocket) -> None:
-    await websocket.accept()
-    try:
-        while True:
-            await websocket.send_json(get_metrics())
-            await asyncio.sleep(1)
-    except WebSocketDisconnect:
-        return
+async def metrics_socket(websocket: WebSocket):
+    await websocket.close(code=1008, reason="Use /api/v1/metrics com autenticação de pareamento.")
+
+
+@app.get("/api/v1/pairing-info")
+def pairing_info():
+    return {"code": pairing.code, "port": 8765}
