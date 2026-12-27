@@ -17,7 +17,7 @@ def new_id() -> str:
 
 ActionType = Literal[
     "none", "open_app", "open_url", "keyboard_shortcut",
-    "system_volume", "media_play_pause", "media_next",
+    "app_volume", "system_volume", "media_play_pause", "media_next",
     "media_previous", "show_desktop", "lock_workstation",
     "launch_task_manager", "navigate_page",
 ]
