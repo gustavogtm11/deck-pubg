@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Com
 import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Wifi, Zap, ChevronLeft, ChevronRight, RefreshCw, LockKeyhole, Volume1, Volume2, Camera, Play, SkipForward, Lock } from 'lucide-react';
 import { themes, type ThemeKey } from './themes';
 import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning';
+import { registerPlugin } from '@capacitor/core';
+
+type DiscoveryResult = { ip: string; host: string; port: number };
+interface LanDiscoveryPlugin { discover(): Promise<DiscoveryResult> }
+const LanDiscovery = registerPlugin<LanDiscoveryPlugin>('LanDiscovery');
 
 const buttonIcons: Record<string, ComponentType<{ size?: number }>> = {
   'gamepad-2': Gamepad2, 'volume-1': Volume1, 'volume-2': Volume2,
@@ -33,6 +38,7 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [discovering, setDiscovering] = useState(false);
   const current = themes[theme] || themes.pubg;
   const css = useMemo(() => ({
     '--bg': current.colors.bg, '--panel': current.colors.panel, '--panel2': current.colors.panel2,
@@ -103,6 +109,29 @@ export default function App() {
       setConnected(false);
       setNotice(error instanceof Error ? error.message : 'Não foi possível conectar.');
     } finally { setBusy(false); }
+  };
+
+  const findAndConnect = async () => {
+    setDiscovering(true); setBusy(true); setNotice('Procurando o PUBG Deck na rede local...');
+    try {
+      const found = await LanDiscovery.discover();
+      if (!found?.ip || !found?.port) throw new Error('Nenhum computador com PUBG Deck foi encontrado. Verifique se o agente está aberto e se os dispositivos estão na mesma rede.');
+      const targetHost = found.ip + (found.port !== 8765 ? ':' + found.port : '');
+      const targetBaseUrl = 'http://' + targetHost;
+      setHost(targetHost); localStorage.setItem('deck-host', targetHost);
+      if (token) {
+        try { await refresh(token, targetBaseUrl); setNotice('Conectado a ' + found.host + '.'); setTab('deck'); return; }
+        catch { localStorage.removeItem('deck-token'); setToken(''); }
+      }
+      const info = await request('/api/v1/discovery', {}, '', targetBaseUrl);
+      const response = await request('/api/v1/pair', { method: 'POST', body: JSON.stringify({ code: info.pairing_code }) }, '', targetBaseUrl);
+      setToken(response.token); localStorage.setItem('deck-token', response.token);
+      await refresh(response.token, targetBaseUrl);
+      setNotice('Conectado a ' + found.host + '.'); setTab('deck');
+    } catch (error) {
+      setConnected(false);
+      setNotice(error instanceof Error ? error.message : 'Não foi possível localizar o computador.');
+    } finally { setBusy(false); setDiscovering(false); }
   };
 
   const scanPairingQr = async () => {
@@ -203,7 +232,7 @@ export default function App() {
     <nav className="nav">{nav.map(item => { const Icon = item.icon; return <button key={item.id} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setTab(item.id)}><Icon size={18}/><span>{item.label}</span></button>; })}</nav>
 
     {tab === 'deck' && <section className="content">
-      {!connected || !page ? <div className="panel empty"><Wifi size={30}/><h3>Seu deck está aguardando o PC</h3><p>Abra o editor Windows, copie o IP e o PIN exibidos na parte superior e informe-os em Ajustes.</p><button className="primary" onClick={() => setTab('settings')}>CONFIGURAR CONEXÃO</button></div> : <>
+      {!connected || !page ? <div className="panel empty"><Wifi size={30}/><h3>Seu deck está aguardando o PC</h3><p>Encontre automaticamente o computador na mesma rede local.</p><button className="primary" disabled={busy} onClick={findAndConnect}>{discovering ? 'PROCURANDO COMPUTADOR...' : 'ENCONTRAR MEU PC E CONECTAR'}</button><button className="secondary" onClick={() => setTab('settings')}>OUTRAS OPÇÕES DE CONEXÃO</button></div> : <>
         <div className="deck-toolbar">
           <select value={profile?.id || ''} onChange={e => { setProfileId(e.target.value); setPageIndex(0); }} aria-label="Perfil">{deck?.profiles.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select>
           <span className="revision">REV. {deck?.revision}</span>
@@ -274,7 +303,9 @@ export default function App() {
     {tab === 'settings' && <section className="content">
       <div className="section-title"><span>CONEXÃO COM O WINDOWS</span><small>MESMA REDE WI-FI</small></div>
       <div className="panel connection-panel">
-        <button className="primary" disabled={busy} onClick={scanPairingQr}>{busy ? 'AGUARDE...' : '📷 LER QR CODE DO WINDOWS'}</button>
+        <button className="primary" disabled={busy} onClick={findAndConnect}>{busy ? 'PROCURANDO...' : '⌕ ENCONTRAR COMPUTADOR AUTOMATICAMENTE'}</button>
+        <p>Procura o servidor PUBG Deck na rede local e conecta sem digitar IP.</p>
+        <button className="secondary" disabled={busy} onClick={scanPairingQr}>📷 USAR QR CODE (ALTERNATIVA)</button>
         <p>Abra o PUBG Deck no PC e aponte a câmera do tablet para o QR Code exibido na tela.</p>
         <label>IP do computador (preenchido pelo QR Code)</label><input value={host} onChange={e => setHost(e.target.value)} placeholder="192.168.0.20" autoCapitalize="none"/>
         <label>PIN de pareamento exibido no editor Windows</label><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" inputMode="numeric" maxLength={6}/>
