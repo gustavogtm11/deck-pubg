@@ -37,7 +37,7 @@ O primeiro pareamento cria um token local. O PIN não é publicado por endpoint;
 - Abrir executáveis e atalhos configurados no Windows.
 - Abrir endereços HTTP/HTTPS.
 - Atalhos de teclado de uma lista permitida.
-- Volume geral e comandos de mídia.
+- Volume geral, volume individual de aplicativos (pycaw) e comandos de mídia.
 - Mostrar área de trabalho, bloquear estação e abrir Gerenciador de Tarefas.
 - Navegação entre páginas do deck no próprio Android.
 
@@ -62,7 +62,7 @@ O APK é instalável diretamente, sem Play Store. A compilação debug ainda nã
 
 ## Limitações conhecidas
 
-- GPU e temperaturas ainda não estão integradas.
+- GPU NVIDIA é consultada por nvidia-smi quando disponível; temperatura de CPU e sensores AMD/Intel ainda não estão integrados.
 - Mixer individual por aplicativo ainda não está implementado.
 - Ícones e imagens estão previstos no modelo de dados, mas a interface do editor ainda precisa de controles próprios para escolhê-los.
 - O editor atual ainda não possui criação/renomeação de perfis nem exportação/importação de backup pela interface.
