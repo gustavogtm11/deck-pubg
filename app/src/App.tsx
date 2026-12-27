@@ -139,7 +139,7 @@ export default function App() {
           {page.buttons.map(button => <button key={button.id} disabled={!button.enabled || busy} className="deck-button" onClick={() => doAction(button)} style={{gridColumn:(button.x+1) + ' / span ' + button.width,gridRow:(button.y+1) + ' / span ' + button.height,background:button.style.background,color:button.style.foreground,borderColor:button.style.border,borderWidth:button.style.border_width,borderRadius:button.style.radius,fontSize:'clamp(9px, ' + button.style.font_size + 'px, 20px)'}}>
             {button.style.image && <img src={button.style.image} alt="" />}
             <span>{button.label}</span>
-            <small>{button.action.type.replaceAll('_',' ').toUpperCase()}</small>
+            <small>{button.action.type.replace(/_/g,' ').toUpperCase()}</small>
           </button>)}
         </div>
         {notice && <p className="notice" role="status">{notice}</p>}
