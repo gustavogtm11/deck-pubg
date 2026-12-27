@@ -67,7 +67,10 @@ def execute_action(action: ActionConfig) -> dict:
     if kind == "app_volume":
         _need_windows()
         process_name = str(params.get("process", "")).strip().lower()
-        level = float(params.get("level", -1))
+        try:
+            level = float(params.get("level", -1))
+        except (TypeError, ValueError):
+            raise ActionError("Informe um volume numérico entre 0 e 100.")
         if not process_name or Path(process_name).name != process_name or not process_name.endswith(".exe"):
             raise ActionError("Informe o nome do processo, por exemplo chrome.exe.")
         if not 0 <= level <= 100:
@@ -86,7 +89,10 @@ def execute_action(action: ActionConfig) -> dict:
     if kind == "system_volume":
         _need_windows()
         direction = str(params.get("direction", "up")).lower()
-        step = int(params.get("step", 1))
+        try:
+            step = int(params.get("step", 1))
+        except (TypeError, ValueError):
+            raise ActionError("O passo do volume precisa ser um número inteiro.")
         if direction not in {"up", "down", "mute"} or not 1 <= step <= 20:
             raise ActionError("Configuração de volume inválida.")
         import ctypes
