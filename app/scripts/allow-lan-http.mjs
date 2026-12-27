@@ -125,19 +125,43 @@ if (!activityPath) {
   let activity = fs.readFileSync(activityPath, 'utf8');
   if (activityPath.endsWith('.kt')) {
     if (!activity.includes('LanDiscoveryPlugin::class.java')) {
-      if (!activity.includes('import ' + packageName + '.LanDiscoveryPlugin')) {
-        const lines = activity.split(/\r?\n/);
+      const lines = activity.split(/\r?\n/);
+      if (!lines.some(line => line.trim() === 'import android.os.Bundle')) {
         const packageIndex = lines.findIndex(line => line.trim().startsWith('package '));
-        if (packageIndex >= 0) lines.splice(packageIndex + 1, 0, '', 'import ' + packageName + '.LanDiscoveryPlugin');
-        activity = lines.join('\n');
+        lines.splice(packageIndex + 1, 0, '', 'import android.os.Bundle');
       }
-      activity = activity.replace('super.onCreate(savedInstanceState)', 'registerPlugin(LanDiscoveryPlugin::class.java)\n        super.onCreate(savedInstanceState)');
+      activity = lines.join('\n');
+      const onCreate = /override\s+fun\s+onCreate\s*\(\s*savedInstanceState\s*:\s*Bundle\?\s*\)\s*\{/;
+      if (onCreate.test(activity)) {
+        activity = activity.replace(/(override\s+fun\s+onCreate\s*\(\s*savedInstanceState\s*:\s*Bundle\?\s*\)\s*\{)/,
+          '$1\n        registerPlugin(LanDiscoveryPlugin::class.java)');
+      } else {
+        const close = activity.lastIndexOf('}');
+        if (close < 0) throw new Error('Não foi possível localizar o corpo de MainActivity.kt');
+        activity = activity.slice(0, close) +
+          '\n    override fun onCreate(savedInstanceState: Bundle?) {\n' +
+          '        registerPlugin(LanDiscoveryPlugin::class.java)\n' +
+          '        super.onCreate(savedInstanceState)\n' +
+          '    }\n' + activity.slice(close);
+      }
     }
   } else if (!activity.includes('LanDiscoveryPlugin.class')) {
-    if (!activity.includes('import ' + packageName + '.LanDiscoveryPlugin')) {
-      activity = activity.replace(/(package [^;]+;)/, '$1\n\nimport ' + packageName + '.LanDiscoveryPlugin;');
+    if (!activity.includes('import android.os.Bundle')) {
+      activity = activity.replace(/(package [^;]+;)/, '$1\n\nimport android.os.Bundle;');
     }
-    activity = activity.replace('super.onCreate(savedInstanceState);', 'registerPlugin(LanDiscoveryPlugin.class);\n        super.onCreate(savedInstanceState);');
+    const onCreate = /public\s+void\s+onCreate\s*\(\s*Bundle\s+savedInstanceState\s*\)\s*\{/;
+    if (onCreate.test(activity)) {
+      activity = activity.replace(onCreate, '$&\n        registerPlugin(LanDiscoveryPlugin.class);');
+    } else {
+      const close = activity.lastIndexOf('}');
+      if (close < 0) throw new Error('Não foi possível localizar o corpo de MainActivity.java');
+      activity = activity.slice(0, close) +
+        '\n    @Override\n' +
+        '    public void onCreate(Bundle savedInstanceState) {\n' +
+        '        registerPlugin(LanDiscoveryPlugin.class);\n' +
+        '        super.onCreate(savedInstanceState);\n' +
+        '    }\n' + activity.slice(close);
+    }
   }
   fs.writeFileSync(activityPath, activity);
 }
