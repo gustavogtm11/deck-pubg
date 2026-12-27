@@ -20,11 +20,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install test dependencies
-        run: pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.34,<1" "psutil>=6.1,<8"
-      - name: Run deck model, storage and editor persistence tests
+        run: pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.34,<1" "psutil>=6.1,<8" "pydantic>=2.10,<3"
+      - name: Run model, storage, editor and security tests
         run: |
           python -m unittest -v test_deck_storage.py
           python -m unittest -v test_editor_persistence.py
+          python -m unittest -v test_agent_security.py
 
   build-windows:
     runs-on: windows-latest
@@ -39,7 +40,7 @@ jobs:
       - name: Install Windows editor dependencies
         run: pip install -r requirements.txt pyinstaller
       - name: Build Windows executable
-        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck --hidden-import main --hidden-import deck_schema --hidden-import storage windows_editor.py
+        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck --hidden-import main --hidden-import deck_schema --hidden-import storage --hidden-import security --hidden-import action_runner --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.lifespan.on --collect-all PySide6 --collect-all pyautogui windows_editor.py
       - uses: actions/upload-artifact@v4
         with:
           name: pubg-deck-windows
@@ -68,6 +69,8 @@ jobs:
         run: npx cap add android
       - name: Sync Android project
         run: npx cap sync android
+      - name: Allow local HTTP connection to the Windows agent
+        run: node scripts/allow-lan-http.mjs
       - name: Build debug APK
         working-directory: app/android
         run: |
