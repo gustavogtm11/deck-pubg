@@ -14,6 +14,7 @@ type DeckButton = { id: string; label: string; x: number; y: number; width: numb
 type Page = { id: string; name: string; columns: number; rows: number; buttons: DeckButton[] };
 type Profile = { id: string; name: string; description: string; pages: Page[] };
 type Deck = { revision: number; active_profile_id: string; theme: string; profiles: Profile[] };
+type RunningProcess = { name: string; path?: string; is_game: boolean };
 type Metrics = { host: string; cpu: { usage_percent: number }; memory: { total_bytes: number; used_bytes: number; usage_percent: number }; gpu: { available: boolean; name?: string; usage_percent?: number; temperature_c?: number; memory_used_mb?: number; memory_total_mb?: number }; temperatures: { available: boolean; gpu_c?: number } };
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
   const [token, setToken] = useState(localStorage.getItem('deck-token') || '');
   const [deck, setDeck] = useState<Deck | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [games, setGames] = useState<RunningProcess[]>([]);
   const [profileId, setProfileId] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [connected, setConnected] = useState(false);
@@ -54,7 +56,8 @@ export default function App() {
   const refresh = useCallback(async (bearer = token) => {
     const values = await Promise.all([
       request('/api/v1/deck', {}, bearer),
-      request('/api/v1/metrics', {}, bearer)
+      request('/api/v1/metrics', {}, bearer),
+      request('/api/v1/processes', {}, bearer)
     ]);
     const nextDeck = values[0] as Deck;
     setDeck(nextDeck);
@@ -63,6 +66,7 @@ export default function App() {
       localStorage.setItem('deck-theme', nextDeck.theme);
     }
     setMetrics(values[1] as Metrics);
+    setGames((values[2] as {games: RunningProcess[]}).games || []);
     setConnected(true);
     const active = nextDeck.profiles.find(p => p.id === profileId) || nextDeck.profiles.find(p => p.id === nextDeck.active_profile_id) || nextDeck.profiles[0];
     if (active) setProfileId(active.id);
@@ -190,6 +194,9 @@ export default function App() {
         <Metric icon={<HardDrive/>} label="TEMP. GPU" value={metrics?.temperatures.available ? metrics.temperatures.gpu_c?.toFixed(0) || "--" : "--"} unit="°C" detail="Temperatura da placa de vídeo"/>
       </div>
       <div className="panel wide"><div className="panel-heading"><span>STATUS DO PC</span><Monitor size={18}/></div><p>{connected ? 'Conectado a ' + metrics?.host + '. O layout é carregado do Windows.' : 'Conecte o celular ao agente Windows na mesma rede Wi-Fi.'}</p></div>
+      <div className="panel wide"><div className="panel-heading"><span>JOGOS DETECTADOS</span><Gamepad2 size={18}/></div>
+        {games.length ? <div style={{display:'grid',gap:8,marginTop:12}}>{games.map(game => <div key={game.name} style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center'}}><strong>{game.name.replace(/\\.exe$/i,'')}</strong><small style={{color:'var(--accent2)'}}>EM EXECUÇÃO</small></div>)}</div> : <p>Nenhum jogo reconhecido está aberto. O PUBG Deck verifica os processos em execução e mostra os jogos compatíveis aqui.</p>}
+      </div>
     </section>}
 
     {tab === 'settings' && <section className="content">
