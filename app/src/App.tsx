@@ -93,8 +93,11 @@ export default function App() {
     try {
       const support = await BarcodeScanner.isSupported();
       if (!support.supported) throw new Error('Leitor QR indisponível neste dispositivo.');
-      const permission = await BarcodeScanner.requestPermissions();
-      if (permission.camera !== 'granted') throw new Error('Permita o uso da câmera para ler o QR Code.');
+      const module = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
+      if (!module.available) {
+        setNotice('Preparando o leitor de QR Code do Android...');
+        await BarcodeScanner.installGoogleBarcodeScannerModule();
+      }
       const result = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] });
       const raw = result.barcodes[0]?.rawValue;
       if (!raw) throw new Error('Nenhum QR Code foi lido.');
