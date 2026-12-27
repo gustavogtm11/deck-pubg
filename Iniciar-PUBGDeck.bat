@@ -88,17 +88,6 @@ if errorlevel 1 (
   )
 )
 
-REM Allow UDP discovery broadcasts from devices on the local subnet.
-netsh advfirewall firewall show rule name="PUBG-Deck-Discovery-UDP" >nul 2>&1
-if errorlevel 1 (
-  net session >nul 2>&1
-  if errorlevel 1 (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall add rule name=PUBG-Deck-Discovery-UDP dir=in action=allow protocol=UDP localport=8766 profile=any remoteip=localsubnet' -Verb RunAs -Wait -PassThru; if ($p.ExitCode -ne 0) { exit $p.ExitCode } } catch { exit 1 }"
-  ) else (
-    netsh advfirewall firewall add rule name="PUBG-Deck-Discovery-UDP" dir=in action=allow protocol=UDP localport=8766 profile=any remoteip=localsubnet
-  )
-)
-
 echo [PUBG Deck] Iniciando servidor local...
 start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; $edge = @((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'), (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($edge) { Start-Process -FilePath $edge -ArgumentList '--app=http://127.0.0.1:8765/editor' } else { Start-Process 'http://127.0.0.1:8765/editor' }"
 ".venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8765
