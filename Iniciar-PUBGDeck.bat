@@ -66,7 +66,7 @@ net session >nul 2>&1
 if errorlevel 1 (
   echo [PUBG Deck] O Windows precisa autorizar a conexao do tablet.
   echo [PUBG Deck] Aceite a janela do UAC que vai aparecer.
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall delete rule name=PUBG-Deck-Agent' -Verb RunAs -Wait -ErrorAction SilentlyContinue; $p = Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall add rule name=PUBG-Deck-Agent dir=in action=allow protocol=TCP localport=8765 profile=any remoteip=localsubnet' -Verb RunAs -Wait -PassThru; if ($p.ExitCode -ne 0) { exit $p.ExitCode } } catch { Write-Host 'A regra do Firewall nao foi criada. Execute o launcher como Administrador.'; exit 1 }"
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath 'netsh.exe' -ArgumentList 'advfirewall firewall add rule name=PUBG-Deck-Agent-LAN dir=in action=allow protocol=TCP localport=8765 profile=any remoteip=localsubnet' -Verb RunAs -Wait -PassThru; if ($p.ExitCode -ne 0) { exit $p.ExitCode } } catch { Write-Host 'A regra do Firewall nao foi criada. Execute o launcher como Administrador.'; exit 1 }"
   if errorlevel 1 (
     echo ATENCAO: nao foi possivel liberar a porta 8765. Feche e execute este arquivo como Administrador.
     pause
