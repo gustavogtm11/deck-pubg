@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Activity, Cpu, Gamepad2, Gauge, HardDrive, Monitor, Settings2, Volume2, Wifi, Zap } from 'lucide-react';
 import { themes, type ThemeKey } from './themes';
 
@@ -13,7 +13,7 @@ export default function App() {
     '--bg': current.colors.bg, '--panel': current.colors.panel, '--panel2': current.colors.panel2,
     '--text': current.colors.text, '--muted': current.colors.muted, '--accent': current.colors.accent,
     '--accent2': current.colors.accent2, '--danger': current.colors.danger
-  } as React.CSSProperties), [current]);
+  } as CSSProperties), [current]);
 
   const nav = [
     { id: 'dashboard' as const, label: 'Painel', icon: Gauge },
@@ -67,6 +67,6 @@ export default function App() {
   </main>;
 }
 
-function Metric({icon,label,value,unit,detail}:{icon:React.ReactNode,label:string,value:string,unit:string,detail:string}) {
+function Metric({icon,label,value,unit,detail}:{icon:ReactNode,label:string,value:string,unit:string,detail:string}) {
   return <article className="metric"><div className="metric-head">{icon}<span>{label}</span><i/></div><div className="metric-value">{value}<small>{unit}</small></div><p>{detail}</p><div className="meter"><i/></div></article>;
 }
