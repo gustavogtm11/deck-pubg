@@ -344,6 +344,26 @@ def discovery() -> dict:
     }
 
 
+DISCOVERY_UDP_PORT = 8766
+
+def discovery_broadcast_loop():
+    """Announce this PC on the local network without exposing the pairing PIN."""
+    while True:
+        try:
+            payload = json.dumps({
+                "service": "pubg-deck-discovery",
+                "host": socket.gethostname(),
+                "ip": get_lan_ipv4(),
+                "port": 8765,
+            }).encode("utf-8")
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+                sender.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                sender.sendto(payload, ("255.255.255.255", DISCOVERY_UDP_PORT))
+        except OSError:
+            pass
+        time.sleep(2)
+
+
 @app.get("/api/v1/metrics")
 def metrics(authorization: str | None = Header(default=None)) -> dict:
     require_pairing(authorization)
@@ -504,3 +524,7 @@ def editor_status(request: Request):
     return {"status": "ok", "pairing_pin": pairing.code, "ip": ip, "port": 8765,
             "pairing_uri": f"pubgdeck://pair?host={ip}&port=8765&code={pairing.code}",
             "revision": deck_storage.load().revision}
+
+
+# Keep announcing the Windows host so Android can discover it with one tap.
+threading.Thread(target=discovery_broadcast_loop, name="pubg-deck-discovery", daemon=True).start()
