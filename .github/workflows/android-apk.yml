@@ -1,4 +1,4 @@
-name: Build Android APK and test Windows agent
+name: Build Android APK and Windows editor
 
 on:
   workflow_dispatch:
@@ -23,6 +23,26 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run deck model and storage tests
         run: python -m unittest -v test_deck_storage.py
+
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Windows editor dependencies
+        run: pip install -r requirements.txt pyinstaller
+      - name: Build Windows executable
+        run: pyinstaller --noconfirm --onefile --windowed --name PUBGDeck windows_editor.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pubg-deck-windows
+          path: agent/dist/PUBGDeck.exe
+          if-no-files-found: error
 
   build-android:
     runs-on: ubuntu-latest
