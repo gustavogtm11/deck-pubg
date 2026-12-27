@@ -13,8 +13,12 @@ const permissions = [
 ];
 for (const permission of permissions) {
   if (!manifest.includes(permission)) {
-    const end = manifest.indexOf('>');
-    manifest = manifest.slice(0, end + 1) + '\n    ' + permission + manifest.slice(end + 1);
+    const manifestOpen = manifest.match(/<manifest\\b[^>]*>/s);
+    if (!manifestOpen || manifestOpen.index === undefined) {
+      throw new Error('Não foi possível localizar a abertura da tag <manifest> no AndroidManifest.xml');
+    }
+    const end = manifestOpen.index + manifestOpen[0].length;
+    manifest = manifest.slice(0, end) + '\n    ' + permission + manifest.slice(end);
   }
 }
 fs.writeFileSync(manifestPath, manifest);
