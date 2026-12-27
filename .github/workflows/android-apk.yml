@@ -28,6 +28,7 @@ jobs:
         run: pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.34,<1" "psutil>=6.1,<8" "pydantic>=2.10,<3"
       - name: Run model, storage, editor and security tests
         run: |
+          python -m py_compile main.py action_runner.py deck_schema.py security.py storage.py
           python -m unittest -v test_deck_storage.py
           python -m unittest -v test_editor_persistence.py
           python -m unittest -v test_agent_security.py
