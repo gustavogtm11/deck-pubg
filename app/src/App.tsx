@@ -249,7 +249,7 @@ export default function App() {
             cpu:{label:'CPU',value:cpu ? cpu.usage_percent.toFixed(0) : '--',unit:'%',detail:'Uso do processador',percent:cpu?.usage_percent,icon:<Cpu/>},
             gpu:{label:'GPU',value:gpu?.available ? (gpu.usage_percent?.toFixed(0) || '--') : '--',unit:'%',detail:gpu?.name || 'Telemetria NVIDIA indisponível',percent:gpu?.usage_percent,icon:<Zap/>},
             ram:{label:'RAM',value:mem ? (mem.used_bytes/1024**3).toFixed(1) : '--',unit:'GB',detail:mem ? mem.usage_percent.toFixed(0)+'% em uso' : 'Memória do PC',percent:mem?.usage_percent,icon:<Activity/>},
-            gpu_temp:{label:'TEMP. GPU',value:(gpu?.temperature_c ?? metrics?.temperatures.gpu_c) !== undefined ? (gpu?.temperature_c ?? metrics?.temperatures.gpu_c)!.toFixed(0) : '--',unit:'°C',detail:'Temperatura da placa de vídeo',icon:<Gauge/>},
+            gpu_temp:{label:'TEMP. GPU',value:((gpu?.temperature_c ?? metrics?.temperatures.gpu_c) != null) ? (gpu?.temperature_c ?? metrics?.temperatures.gpu_c)!.toFixed(0) : '--',unit:'°C',detail:'Temperatura da placa de vídeo',icon:<Gauge/>},
             cpu_temp:{label:'TEMP. CPU',value:cpu?.temperature_c !== undefined ? cpu.temperature_c.toFixed(0) : '--',unit:'°C',detail:'Disponível com LibreHardwareMonitor e sensor compatível',icon:<Cpu/>},
             gpu_memory:{label:'VRAM',value:gpu?.available && gpu.memory_used_mb !== undefined ? (gpu.memory_used_mb/1024).toFixed(1) : '--',unit:'GB',detail:gpu?.available && gpu.memory_total_mb ? 'de '+(gpu.memory_total_mb/1024).toFixed(1)+' GB' : 'Memória de vídeo',icon:<HardDrive/>},
             gpu_power:{label:'POTÊNCIA GPU',value:gpuPower ? gpuPower.value.toFixed(0) : '--',unit:'W',detail:gpuPower?.name || 'Sensor de potência requer LibreHardwareMonitor',icon:<Zap/>},
@@ -278,7 +278,7 @@ export default function App() {
         <p>Abra o PUBG Deck no PC e aponte a câmera do tablet para o QR Code exibido na tela.</p>
         <label>IP do computador (preenchido pelo QR Code)</label><input value={host} onChange={e => setHost(e.target.value)} placeholder="192.168.0.20" autoCapitalize="none"/>
         <label>PIN de pareamento exibido no editor Windows</label><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000" inputMode="numeric" maxLength={6}/>
-        <button className="primary" disabled={busy || code.length !== 6 || !host.trim()} onClick={connect}>{busy ? 'CONECTANDO...' : 'PAREAR E SINCRONIZAR'}</button>
+        <button className="primary" disabled={busy || code.length !== 6 || !host.trim()} onClick={() => connect()}>{busy ? 'CONECTANDO...' : 'PAREAR E SINCRONIZAR'}</button>
         {connected && <button className="secondary" onClick={() => {setConnected(false);setToken('');setDeck(null);localStorage.removeItem('deck-token');}}>DESCONECTAR DISPOSITIVO</button>}
         {notice && <p className="notice">{notice}</p>}
       </div>
