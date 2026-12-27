@@ -156,14 +156,29 @@ def published_deck(authorization: str | None = Header(default=None)) -> DeckConf
 def running_processes(authorization: str | None = Header(default=None)) -> dict:
     require_pairing(authorization)
     processes = {}
+    game_names = {
+        "tslgame.exe", "pubg.exe", "cs2.exe", "valorant-win64-shipping.exe",
+        "fortniteclient-win64-shipping.exe", "r5apex.exe", "overwatch.exe",
+        "gta5.exe", "minecraft.exe", "rocketleague.exe", "eldenring.exe",
+        "dota2.exe", "league of legends.exe", "rainbow six.exe",
+    }
     for proc in psutil.process_iter(["name", "exe"]):
         try:
             name = proc.info.get("name")
-            if name and name.lower().endswith(".exe"):
-                processes[name.lower()] = {"name": name, "path": proc.info.get("exe")}
+            if not name or not name.lower().endswith(".exe"):
+                continue
+            path = proc.info.get("exe") or ""
+            key = name.lower()
+            processes[key] = {
+                "name": name,
+                "path": path,
+                "is_game": key in game_names or "steamapps\\common" in path.lower()
+                           or "\\epic games\\" in path.lower(),
+            }
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
-    return {"processes": sorted(processes.values(), key=lambda item: item["name"].lower())}
+    items = sorted(processes.values(), key=lambda item: item["name"].lower())
+    return {"processes": items, "games": [item for item in items if item["is_game"]]}
 
 
 @app.get("/api/v1/actions")
